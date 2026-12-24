@@ -87,7 +87,7 @@ StrictMode detaches and attaches refs. `setPositioner(null)` syncs in a microtas
 
 - Call the controller inside `untrack` in an effect. `configure()` can call a caller's `setOpen`, and the effect must not depend on what that reads.
 - Do not call a variable `props` or `state` in a file that uses `$props` or `$state`. Svelte then reads the rune as a store.
-- `tooltip-attachment.svelte.ts` is the short form. When a text changes, Svelte runs the cleanup and the attachment again. The tooltip is kept per element and released in a microtask, so an open one stays open.
+- `tooltip-attachment.ts` is the short form. Do not use runes there: Vite's dependency optimizer cannot read types in a `.svelte.ts` file of a package, so an app's dev server would not start. When a text changes, Svelte runs the cleanup and the attachment again. The tooltip is kept per element and released in a microtask, so an open one stays open.
 - Prop types are in `tooltip-types.ts`, because `tsc` cannot read types from a `.svelte` file.
 
 ## Popover

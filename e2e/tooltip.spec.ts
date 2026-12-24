@@ -179,6 +179,25 @@ test("a press on the open trigger keeps the tooltip open", async ({ page }) => {
 	await expect(tip(page)).toBeVisible();
 });
 
+test("closeOnPress: a press closes the tooltip until the pointer comes back", async ({ page }) => {
+	await openStory(page, "close-on-press");
+	await button(page, "Save").hover();
+	await expect(tip(page)).toBeVisible({ timeout: 1000 });
+	await page.mouse.down();
+	await expect(tip(page)).toHaveCount(0, { timeout: 100 });
+	// Moves on the anchor, for example in a drag, do not open it again.
+	const { x, y } = center(await box(button(page, "Save")));
+	await page.mouse.move(x + 3, y, { steps: 3 });
+	await page.mouse.up();
+	await page.mouse.move(x, y, { steps: 3 });
+	await page.waitForTimeout(700);
+	await expectNoTip(page);
+
+	await page.mouse.move(5, 5);
+	await button(page, "Save").hover();
+	await expect(tip(page)).toBeVisible({ timeout: 1000 });
+});
+
 test("StrictMode hover opens one tooltip", async ({ page }) => {
 	test.skip(is_svelte(), "StrictMode is a React feature");
 	await openStory(page, "strict-hover");

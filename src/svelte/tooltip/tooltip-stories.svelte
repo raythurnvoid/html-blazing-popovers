@@ -475,6 +475,8 @@
 			<Tooltip class="story-Tooltip">Save the file</Tooltip>
 		</TooltipProvider>
 	</div>
+{:else if story === "close-on-press"}
+	{@render tip({ label: "Save", tip: "Save the file", placement: "bottom", closeOnPress: true })}
 {:else if story === "scroll-container"}
 	<div class="story-scroll" data-testid="scroller">
 		{#each { length: 12 }, index (index)}

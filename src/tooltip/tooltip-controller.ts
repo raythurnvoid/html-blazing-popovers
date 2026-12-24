@@ -7,6 +7,7 @@ export type TooltipOptions = {
 	timeout: number;
 	skipTimeout: number;
 	consumeEscape: boolean;
+	closeOnPress: boolean;
 	open: boolean | undefined;
 	setOpen: ((open: boolean) => void) | undefined;
 };
@@ -311,6 +312,9 @@ export function createTooltip(initial: TooltipOptions) {
 		},
 		pointerDown() {
 			cancelShow();
+			if (!options.closeOnPress) return;
+			pointerBlocked = true;
+			request(false);
 		},
 		contentEnter() {
 			hovered = true;

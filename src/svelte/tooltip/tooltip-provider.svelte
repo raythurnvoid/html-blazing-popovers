@@ -28,10 +28,11 @@ Owns one tooltip. Put `TooltipAnchor` and `Tooltip` inside it.
 		timeout = 500,
 		skipTimeout = 300,
 		consumeEscape = true,
+		closeOnPress = false,
 		open,
 		setOpen,
 	}: TooltipProviderProps = $props();
-	const options = $derived({ placement, timeout, skipTimeout, consumeEscape, open, setOpen });
+	const options = $derived({ placement, timeout, skipTimeout, consumeEscape, closeOnPress, open, setOpen });
 	const tooltip = createTooltip(untrack(() => options));
 	setContext(TOOLTIP_CONTEXT, tooltip);
 

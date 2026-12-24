@@ -642,6 +642,10 @@ export const ShowOnFocus: Story = {
 	},
 };
 
+export const CloseOnPress: Story = {
+	render: () => <Tip label="Save" tip="Save the file" placement="bottom" closeOnPress />,
+};
+
 export const ScrollContainer: Story = {
 	render: () => (
 		<div className="story-scroll" data-testid="scroller">

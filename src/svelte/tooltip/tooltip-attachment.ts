@@ -1,6 +1,7 @@
-import { mount, unmount, untrack } from "svelte";
+import { mount, unmount } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { on } from "svelte/events";
+import { createSubscriber } from "svelte/reactivity";
 import { createTooltipAnchor, TOOLTIP_ANCHOR_EVENTS } from "../../tooltip/tooltip-anchor.ts";
 import { createTooltip } from "../../tooltip/tooltip-controller.ts";
 import { TOOLTIP_CONTEXT } from "./tooltip-context.ts";
@@ -18,13 +19,14 @@ function split_options(options: TooltipTextOptions) {
 		timeout = 500,
 		skipTimeout = 300,
 		consumeEscape = true,
+		closeOnPress = false,
 		showOnHover = true,
 		showOnFocus = true,
 		...tooltipProps
 	} = options;
 
 	return {
-		provider: { placement, timeout, skipTimeout, consumeEscape, open: undefined, setOpen: undefined },
+		provider: { placement, timeout, skipTimeout, consumeEscape, closeOnPress, open: undefined, setOpen: undefined },
 		showOnHover,
 		showOnFocus,
 		tooltipProps,
@@ -36,8 +38,14 @@ function split_options(options: TooltipTextOptions) {
  * elements stays cheap. The first hover or focus makes the rest.
  */
 function createTextTooltip(anchor: HTMLElement) {
-	let content = $state.raw<TooltipText>();
-	let options = $state.raw(split_options({}));
+	let content: TooltipText;
+	let options = split_options({});
+	// Updates the open content after a new text or new options. No runes: Vite's dependency optimizer cannot
+	// read types in a `.svelte.ts` file of a package.
+	let update: (() => void) | undefined;
+	const subscribe = createSubscriber((nextUpdate) => {
+		update = nextUpdate;
+	});
 	let controller: ReturnType<typeof createTooltip> | undefined;
 	let removes: Array<() => void> = [];
 	// The attachment runs again for a changed text: first its cleanup, then the new call.
@@ -75,9 +83,11 @@ function createTextTooltip(anchor: HTMLElement) {
 					context: new Map([[TOOLTIP_CONTEXT, tooltip]]),
 					props: {
 						get text() {
+							subscribe();
 							return readText() ?? "";
 						},
 						get tooltipProps() {
+							subscribe();
 							return options.tooltipProps;
 						},
 					},
@@ -99,6 +109,7 @@ function createTextTooltip(anchor: HTMLElement) {
 			content = nextContent;
 			options = split_options(nextOptions);
 			controller?.configure(options.provider);
+			update?.();
 
 			return () => {
 				users -= 1;
@@ -132,7 +143,6 @@ export function tooltip(text: TooltipText, options: TooltipTextOptions = {}): At
 	return (anchor) => {
 		const textTooltip = text_tooltips.get(anchor) ?? createTextTooltip(anchor);
 		text_tooltips.set(anchor, textTooltip);
-		// attach() writes the state that it also reads, which would run this attachment again and again.
-		return untrack(() => textTooltip.attach(text, options));
+		return textTooltip.attach(text, options);
 	};
 }

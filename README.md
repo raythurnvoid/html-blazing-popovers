@@ -83,7 +83,7 @@ All four components live in `src/tooltip/tooltip.tsx`, one region each, with the
 
 The names match the Ariakit pieces that `MyTooltip` rendered before it moved here:
 
-- `TooltipProvider` — `placement`, `timeout`, `skipTimeout`, `consumeEscape`, `open`, `setOpen`, `children`
+- `TooltipProvider` — `placement`, `timeout`, `skipTimeout`, `consumeEscape`, `closeOnPress`, `open`, `setOpen`, `children`
 - `TooltipAnchor` — `render` (an element or a function), `children`, `focusable`, `disabled`, `showOnHover`, `showOnFocus`, and any HTML props such as `tabIndex`, `className`, or handlers
 - `Tooltip` — `children`, `gutter`, `unmountOnHide`, `interactive`, `portal`, and any div props for the content
 - `TooltipArrow` — `size`, `borderWidth`, and any div props
@@ -97,6 +97,8 @@ The names match the Ariakit pieces that `MyTooltip` rendered before it moved her
 `showOnFocus` does the same for keyboard focus. A function can skip a focus that the user did not move, for example the one a dialog sets when it opens. Hover still shows the tip, and the Tab order does not change.
 
 `consumeEscape={false}` lets the Escape press that closes the tip go on to the layer or the dialog under it, so one press closes both. The default, `true`, closes only the tip.
+
+`closeOnPress` closes the tip when the anchor is pressed, like a native `title`, so it does not lie over a drag or over what the press opens. It stays closed until the pointer comes back. The default, `false`, leaves the tip open, like Ariakit.
 
 `interactive` defaults to `true`: the pointer can cross the gap into the tooltip, and its text can be selected or clicked. With `interactive={false}`, the tooltip and its gap strips let the pointer pass through to the page, so leaving the anchor closes the tooltip. Use it for tooltips over dense lists, where a tip under one row must not catch the pointer on its way to the next row.
 
@@ -194,7 +196,7 @@ The popover tests skip nothing. Two WebKit habits shaped them: a click does not 
 
 `src/svelte/tooltip/` is the tooltip for Svelte 5.29 and later. It uses the same controller, anchor rules, placement map, arrow code, and CSS files as the React tooltip, so everything above is true for it too. `e2e/tooltip.spec.ts` runs against both. Only the tooltip has a Svelte version. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
 
-React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `native-popovers/svelte/tooltip`. The app's Vite must have `@sveltejs/vite-plugin-svelte`, because the package ships source files.
+React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `native-popovers/svelte/tooltip`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`.
 
 A plain text needs one attachment, about as short as `title="..."`:
 
@@ -202,7 +204,7 @@ A plain text needs one attachment, about as short as `title="..."`:
 <button aria-label="Save" {@attach tooltip("Save the file", { placement: "bottom", class: "tip" })}>…</button>
 ```
 
-- The options are `placement`, `timeout`, `skipTimeout`, `consumeEscape`, `showOnHover`, `showOnFocus`, `gutter`, and `interactive`. Every other one goes to the content element, such as `class` or `data-*`.
+- The options are `placement`, `timeout`, `skipTimeout`, `consumeEscape`, `closeOnPress`, `showOnHover`, `showOnFocus`, `gutter`, and `interactive`. Every other one goes to the content element, such as `class` or `data-*`.
 - A changed text updates the open tooltip. An empty text closes it, and never opens it.
 - The text can be a function. It gets the element each time, for example to show a text only while the layout cuts it: `tooltip((el) => (el.scrollWidth > el.clientWidth ? el.textContent : null))`.
 - It never adds a Tab stop or an ARIA attribute. An icon button needs its own `aria-label`.

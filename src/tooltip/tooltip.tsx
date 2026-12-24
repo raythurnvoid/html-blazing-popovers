@@ -75,6 +75,12 @@ export type TooltipProviderProps = {
 	 */
 	consumeEscape?: boolean;
 	/**
+	 * Close the tooltip when the anchor is pressed, like a native `title`. It stays closed until the
+	 * pointer comes back or the focus moves here again. With `false`, a press leaves it as it is.
+	 * @default false
+	 */
+	closeOnPress?: boolean;
+	/**
 	 * Controlled open state. `true` forces it open, `false` forces it closed. Omit it for uncontrolled.
 	 */
 	open?: boolean;
@@ -99,8 +105,17 @@ export type TooltipProviderProps = {
  * ```
  */
 export const TooltipProvider = memo(function TooltipProvider(props: TooltipProviderProps) {
-	const { children, placement = "top", timeout = 500, skipTimeout = 300, consumeEscape = true, open, setOpen } = props;
-	const options = { placement, timeout, skipTimeout, consumeEscape, open, setOpen };
+	const {
+		children,
+		placement = "top",
+		timeout = 500,
+		skipTimeout = 300,
+		consumeEscape = true,
+		closeOnPress = false,
+		open,
+		setOpen,
+	} = props;
+	const options = { placement, timeout, skipTimeout, consumeEscape, closeOnPress, open, setOpen };
 	const [tooltip] = useState(() => createTooltip(options));
 
 	useLayoutEffect(() => {
