@@ -6,7 +6,6 @@ Hover and focus do not update it. Like Ariakit, it does not add the tooltip to i
 <script lang="ts">
 	import type { Attachment } from "svelte/attachments";
 	import { createAttachmentKey } from "svelte/attachments";
-	import { on } from "svelte/events";
 	import { focus_is_natively_tabbable, focus_needs_safari_tab_index } from "../../layer/focus.ts";
 	import { createTooltipAnchor, TOOLTIP_ANCHOR_EVENTS } from "../../tooltip/tooltip-anchor.ts";
 	import { tooltip_context_get } from "./tooltip-context.ts";
@@ -24,24 +23,26 @@ Hover and focus do not update it. Like Ariakit, it does not add the tooltip to i
 	const tooltip = tooltip_context_get("TooltipAnchor");
 	const handleAnchorEvent = createTooltipAnchor(tooltip);
 
-	// `on` runs after the handlers written in the markup, so an earlier preventDefault can stop the tooltip.
-	const register: Attachment<HTMLElement> = (node) => {
-		const removes = TOOLTIP_ANCHOR_EVENTS.map((name) =>
-			on(node, name, (event) =>
+	// These are props and not listeners from an attachment: Svelte delegates some events to the root, and
+	// a listener on the element would run before the caller's handler and miss its preventDefault.
+	const handlers = Object.fromEntries(
+		TOOLTIP_ANCHOR_EVENTS.map((name) => [
+			`on${name}`,
+			(event: Event) => {
+				(rest[`on${name}`] as ((event: Event) => void) | null | undefined)?.(event);
 				handleAnchorEvent(event, {
 					focusable,
 					disabled,
 					showOnHover: () => (typeof showOnHover === "function" ? showOnHover(event as PointerEvent) : showOnHover),
 					showOnFocus: () => (typeof showOnFocus === "function" ? showOnFocus() : showOnFocus),
-				}),
-			),
-		);
-		tooltip.registerAnchor(node, null);
+				});
+			},
+		]),
+	);
 
-		return () => {
-			for (const remove of removes) remove();
-			tooltip.registerAnchor(null, node);
-		};
+	const register: Attachment<HTMLElement> = (node) => {
+		tooltip.registerAnchor(node, null);
+		return () => tooltip.registerAnchor(null, node);
 	};
 
 	/**
@@ -70,6 +71,7 @@ Hover and focus do not update it. Like Ariakit, it does not add the tooltip to i
 	const attachments = { [createAttachmentKey()]: register, [createAttachmentKey()]: setTabStop };
 	const anchorProps = $derived({
 		...rest,
+		...handlers,
 		...(disabled && { "aria-disabled": true, tabindex: undefined }),
 		...attachments,
 	});

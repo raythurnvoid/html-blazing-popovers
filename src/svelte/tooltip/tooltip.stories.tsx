@@ -58,6 +58,7 @@ export const NotInteractive: Story = {};
 export const ShowOnHover: Story = {};
 export const ShowOnFocus: Story = {};
 export const CloseOnPress: Story = {};
+export const PreventDefault: Story = {};
 export const ScrollContainer: Story = {};
 export const ManyRows: Story = {};
 export const InDialog: Story = {};

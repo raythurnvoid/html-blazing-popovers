@@ -83,7 +83,7 @@ StrictMode detaches and attaches refs. `setPositioner(null)` syncs in a microtas
 
 ## Svelte tooltip
 
-`src/svelte/tooltip/` has one component file per part, because a `.svelte` file holds one component. `tooltip.ts` is the module that the package exports. The components only bind the shared files to Svelte: `createSubscriber` does the job of `useSyncExternalStore`, attachments do the job of refs, and `on` from `svelte/events` runs the anchor rules after the handlers in the markup.
+`src/svelte/tooltip/` has one component file per part, because a `.svelte` file holds one component. `tooltip.ts` is the module that the package exports. The components only bind the shared files to Svelte: `createSubscriber` does the job of `useSyncExternalStore`, and attachments do the job of refs. `TooltipAnchor` passes its handlers as props and calls the caller's handler first, because a listener from an attachment runs before Svelte's delegated handlers.
 
 - Call the controller inside `untrack` in an effect. `configure()` can call a caller's `setOpen`, and the effect must not depend on what that reads.
 - Do not call a variable `props` or `state` in a file that uses `$props` or `$state`. Svelte then reads the rune as a store.

@@ -643,7 +643,28 @@ export const ShowOnFocus: Story = {
 };
 
 export const CloseOnPress: Story = {
-	render: () => <Tip label="Save" tip="Save the file" placement="bottom" closeOnPress />,
+	render: () => (
+		<div className="story-row">
+			<button type="button">Before</button>
+			<Tip label="Save" tip="Save the file" placement="bottom" closeOnPress />
+		</div>
+	),
+};
+
+export const PreventDefault: Story = {
+	render: () => (
+		<div className="story-row">
+			<TooltipProvider placement="bottom">
+				<TooltipAnchor
+					onPointerMove={(event) => event.preventDefault()}
+					onKeyDown={(event) => event.preventDefault()}
+					render={<button type="button">Quiet</button>}
+				/>
+				<Tooltip className="story-Tooltip">Quiet tip</Tooltip>
+			</TooltipProvider>
+			<Tip label="Save" tip="Save the file" placement="bottom" />
+		</div>
+	),
 };
 
 export const ScrollContainer: Story = {

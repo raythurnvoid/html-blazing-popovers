@@ -314,6 +314,8 @@ export function createTooltip(initial: TooltipOptions) {
 			cancelShow();
 			if (!options.closeOnPress) return;
 			pointerBlocked = true;
+			// From here the pointer is in use, so leaving closes the tooltip, also when the focus stays.
+			focusVisible = false;
 			request(false);
 		},
 		contentEnter() {

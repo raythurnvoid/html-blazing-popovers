@@ -196,7 +196,7 @@ The popover tests skip nothing. Two WebKit habits shaped them: a click does not 
 
 `src/svelte/tooltip/` is the tooltip for Svelte 5.29 and later. It uses the same controller, anchor rules, placement map, arrow code, and CSS files as the React tooltip, so everything above is true for it too. `e2e/tooltip.spec.ts` runs against both. Only the tooltip has a Svelte version. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
 
-React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `native-popovers/svelte/tooltip`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`.
+React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `native-popovers/svelte/tooltip`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`. An app that uses `TooltipArrow` also needs `build.cssMinify: "esbuild"` or `false`, for the reason in [In t3-chat](#in-t3-chat).
 
 A plain text needs one attachment, about as short as `title="..."`:
 
@@ -204,9 +204,10 @@ A plain text needs one attachment, about as short as `title="..."`:
 <button aria-label="Save" {@attach tooltip("Save the file", { placement: "bottom", class: "tip" })}>…</button>
 ```
 
-- The options are `placement`, `timeout`, `skipTimeout`, `consumeEscape`, `closeOnPress`, `showOnHover`, `showOnFocus`, `gutter`, and `interactive`. Every other one goes to the content element, such as `class` or `data-*`.
+- The options are `placement`, `timeout`, `skipTimeout`, `consumeEscape`, `closeOnPress`, `showOnHover`, `showOnFocus`, `gutter`, and `interactive`. All other options, such as `class` or `data-*`, go to the content element.
 - A changed text updates the open tooltip. An empty text closes it, and never opens it.
 - The text can be a function. It gets the element each time, for example to show a text only while the layout cuts it: `tooltip((el) => (el.scrollWidth > el.clientWidth ? el.textContent : null))`.
+- It does not see a `preventDefault()` in the element's own handlers. Use `showOnHover` and `showOnFocus` to keep it closed.
 - It never adds a Tab stop or an ARIA attribute. An icon button needs its own `aria-label`.
 - An idle element has two listeners and nothing else. The first hover or focus makes the rest.
 - The content goes into the closest `<dialog>` or popover, or into `body`. Outside an open modal dialog it would be inert. Next to the element, its text could join the name of a label or a button.

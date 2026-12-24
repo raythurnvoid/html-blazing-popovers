@@ -476,7 +476,22 @@
 		</TooltipProvider>
 	</div>
 {:else if story === "close-on-press"}
-	{@render tip({ label: "Save", tip: "Save the file", placement: "bottom", closeOnPress: true })}
+	<div class="story-row">
+		<button type="button">Before</button>
+		{@render tip({ label: "Save", tip: "Save the file", placement: "bottom", closeOnPress: true })}
+	</div>
+{:else if story === "prevent-default"}
+	<div class="story-row">
+		<TooltipProvider placement="bottom">
+			<TooltipAnchor onpointermove={(event) => event.preventDefault()} onkeydown={(event) => event.preventDefault()}>
+				{#snippet render(props)}
+					<button type="button" {...props}>Quiet</button>
+				{/snippet}
+			</TooltipAnchor>
+			<Tooltip class="story-Tooltip">Quiet tip</Tooltip>
+		</TooltipProvider>
+		{@render tip({ label: "Save", tip: "Save the file", placement: "bottom" })}
+	</div>
 {:else if story === "scroll-container"}
 	<div class="story-scroll" data-testid="scroller">
 		{#each { length: 12 }, index (index)}

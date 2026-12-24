@@ -198,6 +198,42 @@ test("closeOnPress: a press closes the tooltip until the pointer comes back", as
 	await expect(tip(page)).toBeVisible({ timeout: 1000 });
 });
 
+test("closeOnPress: after a press, leaving closes the tooltip although the keyboard focus stays", async ({ page }) => {
+	await openStory(page, "close-on-press");
+	await focusByKeyboard({ page, before: "Before" });
+	await expect(tip(page)).toBeVisible();
+	await button(page, "Save").click();
+	await expect(tip(page)).toHaveCount(0);
+	await expect(button(page, "Save")).toBeFocused();
+
+	await page.mouse.move(5, 5);
+	await button(page, "Save").hover();
+	await expect(tip(page)).toBeVisible({ timeout: 1000 });
+	await page.mouse.move(5, 5);
+	await expect(tip(page)).toHaveCount(0, { timeout: 500 });
+});
+
+test("preventDefault in the anchor's own handlers stops hover and key opens", async ({ page }) => {
+	await openStory(page, "prevent-default");
+	await button(page, "Quiet").hover();
+	await page.waitForTimeout(700);
+	await expectNoTip(page);
+	await button(page, "Quiet").click();
+	await page.keyboard.press("a");
+	await page.waitForTimeout(100);
+	await expectNoTip(page);
+
+	// The same steps open the tooltip of a button without own handlers.
+	await button(page, "Save").hover();
+	await expect(tip(page)).toBeVisible({ timeout: 1000 });
+	await page.mouse.move(5, 5);
+	await expect(tip(page)).toHaveCount(0);
+	await button(page, "Save").click();
+	await page.mouse.move(5, 5);
+	await page.keyboard.press("a");
+	await expect(tip(page)).toBeVisible({ timeout: 200 });
+});
+
 test("StrictMode hover opens one tooltip", async ({ page }) => {
 	test.skip(is_svelte(), "StrictMode is a React feature");
 	await openStory(page, "strict-hover");
