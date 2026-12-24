@@ -667,6 +667,40 @@ export const PreventDefault: Story = {
 	),
 };
 
+export const OwnElement: Story = {
+	render: function OwnElementStory() {
+		const [presses, setPresses] = useState(0);
+
+		return (
+			<div className="story-row">
+				<TooltipProvider placement="bottom">
+					<TooltipAnchor
+						render={
+							<button type="button" aria-label="Locked" disabled>
+								<svg width="24" height="24" fill="currentColor">
+									<rect width="24" height="24" />
+								</svg>
+							</button>
+						}
+					/>
+					<Tooltip className="story-Tooltip">Locked by the owner</Tooltip>
+				</TooltipProvider>
+				<TooltipProvider placement="bottom" closeOnPress>
+					<TooltipAnchor
+						render={
+							<button type="button" onPointerDown={() => setPresses((value) => value + 1)}>
+								Press
+							</button>
+						}
+					/>
+					<Tooltip className="story-Tooltip">Press it</Tooltip>
+				</TooltipProvider>
+				<span>Presses: {presses}</span>
+			</div>
+		);
+	},
+};
+
 export const ScrollContainer: Story = {
 	render: () => (
 		<div className="story-scroll" data-testid="scroller">

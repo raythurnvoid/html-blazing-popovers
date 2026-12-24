@@ -194,7 +194,7 @@ The popover tests skip nothing. Two WebKit habits shaped them: a click does not 
 
 ## Svelte
 
-`src/svelte/tooltip/` is the tooltip for Svelte 5.29 and later. It uses the same controller, anchor rules, placement map, arrow code, and CSS files as the React tooltip, so everything above is true for it too. `e2e/tooltip.spec.ts` runs against both. Only the tooltip has a Svelte version. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
+`src/svelte/tooltip/` is the tooltip for Svelte 5.29 and later. It uses the same controller, anchor rules, placement map, arrow code, and CSS files as the React tooltip, so everything above is true for it too, except for the list at the end of this part. `e2e/tooltip.spec.ts` runs against both. Only the tooltip has a Svelte version. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
 
 React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `native-popovers/svelte/tooltip`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`. An app that uses `TooltipArrow` also needs `build.cssMinify: "esbuild"` or `false`, for the reason in [In t3-chat](#in-t3-chat).
 
@@ -231,6 +231,7 @@ For anything else, use the four components. The names, props, and defaults are t
 What differs from React:
 
 - `render` is a snippet that gets the props and must spread them. There is no element `render`. The snippet decides what wins: an attribute after the spread replaces the one from `TooltipAnchor`, so join `class`, `style`, and handlers there.
+- `preventDefault()` stops the tooltip only in a handler on `TooltipAnchor` itself, not on the element in the snippet. It does nothing in `onpointerenter`, `onpointerleave`, `onfocus`, and `onblur`, because the browser cannot cancel these events. Use `showOnHover` and `showOnFocus` there.
 - There is no `ref` prop. Use `{@attach ...}` on `TooltipAnchor`, `Tooltip`, or `TooltipArrow`.
 - There is no `portal` prop. React only accepts it for old call sites.
 - `open` has no `bind:`. Use `open` with `setOpen`, so a parent can refuse a change.

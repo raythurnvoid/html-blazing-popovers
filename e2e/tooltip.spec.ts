@@ -234,6 +234,28 @@ test("preventDefault in the anchor's own handlers stops hover and key opens", as
 	await expect(tip(page)).toBeVisible({ timeout: 200 });
 });
 
+test("the pointer on the icon of a natively disabled button opens the tooltip", async ({ page }) => {
+	await openStory(page, "own-element");
+	await button(page, "Locked").hover({ force: true });
+	await expect(tip(page)).toHaveText("Locked by the owner", { timeout: 1000 });
+	await page.mouse.move(5, 5);
+	await expect(tip(page)).toHaveCount(0);
+});
+
+test("a pointer handler on the rendered element and the tooltip's own both run", async ({ page }) => {
+	await openStory(page, "own-element");
+	// In Svelte, the handler can also stand after the spread props.
+	const names = is_svelte() ? ["Press", "Press too"] : ["Press"];
+	for (const [index, name] of names.entries()) {
+		await button(page, name).hover();
+		await expect(tip(page)).toBeVisible({ timeout: 1000 });
+		await page.mouse.down();
+		await expect(page.getByText(`Presses: ${index + 1}`)).toBeVisible();
+		await expect(tip(page)).toHaveCount(0);
+		await page.mouse.up();
+	}
+});
+
 test("StrictMode hover opens one tooltip", async ({ page }) => {
 	test.skip(is_svelte(), "StrictMode is a React feature");
 	await openStory(page, "strict-hover");

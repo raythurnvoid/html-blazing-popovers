@@ -37,6 +37,7 @@
 	let popover = $state<HTMLDivElement>();
 	let text = $state<string | null>("Save the file");
 	let shown = $state(true);
+	let presses = $state(0);
 </script>
 
 <!-- One button with one tooltip, the shape most stories need. -->
@@ -491,6 +492,36 @@
 			<Tooltip class="story-Tooltip">Quiet tip</Tooltip>
 		</TooltipProvider>
 		{@render tip({ label: "Save", tip: "Save the file", placement: "bottom" })}
+	</div>
+{:else if story === "own-element"}
+	<div class="story-row">
+		<TooltipProvider placement="bottom">
+			<TooltipAnchor>
+				{#snippet render(props)}
+					<button type="button" aria-label="Locked" disabled {...props}>
+						<svg width="24" height="24" fill="currentColor"><rect width="24" height="24" /></svg>
+					</button>
+				{/snippet}
+			</TooltipAnchor>
+			<Tooltip class="story-Tooltip">Locked by the owner</Tooltip>
+		</TooltipProvider>
+		<TooltipProvider placement="bottom" closeOnPress>
+			<TooltipAnchor>
+				{#snippet render(props)}
+					<button type="button" onpointerdown={() => (presses += 1)} {...props}>Press</button>
+				{/snippet}
+			</TooltipAnchor>
+			<Tooltip class="story-Tooltip">Press it</Tooltip>
+		</TooltipProvider>
+		<TooltipProvider placement="bottom" closeOnPress>
+			<TooltipAnchor>
+				{#snippet render(props)}
+					<button type="button" {...props} onpointerdown={() => (presses += 1)}>Press too</button>
+				{/snippet}
+			</TooltipAnchor>
+			<Tooltip class="story-Tooltip">Press it too</Tooltip>
+		</TooltipProvider>
+		<span>Presses: {presses}</span>
 	</div>
 {:else if story === "scroll-container"}
 	<div class="story-scroll" data-testid="scroller">

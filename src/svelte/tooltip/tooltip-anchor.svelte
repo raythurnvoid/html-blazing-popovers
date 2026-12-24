@@ -6,6 +6,8 @@ Hover and focus do not update it. Like Ariakit, it does not add the tooltip to i
 <script lang="ts">
 	import type { Attachment } from "svelte/attachments";
 	import { createAttachmentKey } from "svelte/attachments";
+	import type { HTMLAttributes } from "svelte/elements";
+	import { on } from "svelte/events";
 	import { focus_is_natively_tabbable, focus_needs_safari_tab_index } from "../../layer/focus.ts";
 	import { createTooltipAnchor, TOOLTIP_ANCHOR_EVENTS } from "../../tooltip/tooltip-anchor.ts";
 	import { tooltip_context_get } from "./tooltip-context.ts";
@@ -23,26 +25,31 @@ Hover and focus do not update it. Like Ariakit, it does not add the tooltip to i
 	const tooltip = tooltip_context_get("TooltipAnchor");
 	const handleAnchorEvent = createTooltipAnchor(tooltip);
 
-	// These are props and not listeners from an attachment: Svelte delegates some events to the root, and
-	// a listener on the element would run before the caller's handler and miss its preventDefault.
-	const handlers = Object.fromEntries(
-		TOOLTIP_ANCHOR_EVENTS.map((name) => [
-			`on${name}`,
-			(event: Event) => {
-				(rest[`on${name}`] as ((event: Event) => void) | null | undefined)?.(event);
-				handleAnchorEvent(event, {
-					focusable,
-					disabled,
-					showOnHover: () => (typeof showOnHover === "function" ? showOnHover(event as PointerEvent) : showOnHover),
-					showOnFocus: () => (typeof showOnFocus === "function" ? showOnFocus() : showOnFocus),
-				});
-			},
-		]),
-	);
+	// Only the key handler is a prop. It must also see the preventDefault of a parent, and Svelte runs the
+	// key handlers of all elements later, at the root. The other events need real listeners: Svelte
+	// does not run its own pointer handlers on a disabled button when the pointer is on a child of it.
+	const LISTENED_EVENTS = TOOLTIP_ANCHOR_EVENTS.filter((name) => name !== "keydown");
+
+	// The caller's handler runs first, so its preventDefault can stop the tooltip.
+	const handleEvent = (event: Event) => {
+		const name = event.type as (typeof TOOLTIP_ANCHOR_EVENTS)[number];
+		(rest[`on${name}`] as ((event: Event) => void) | null | undefined)?.call(event.currentTarget, event);
+		handleAnchorEvent(event, {
+			focusable,
+			disabled,
+			showOnHover: () => (typeof showOnHover === "function" ? showOnHover(event as PointerEvent) : showOnHover),
+			showOnFocus: () => (typeof showOnFocus === "function" ? showOnFocus() : showOnFocus),
+		});
+	};
 
 	const register: Attachment<HTMLElement> = (node) => {
+		const removes = LISTENED_EVENTS.map((name) => on(node, name, handleEvent));
 		tooltip.registerAnchor(node, null);
-		return () => tooltip.registerAnchor(null, node);
+
+		return () => {
+			for (const remove of removes) remove();
+			tooltip.registerAnchor(null, node);
+		};
 	};
 
 	/**
@@ -69,11 +76,16 @@ Hover and focus do not update it. Like Ariakit, it does not add the tooltip to i
 	};
 
 	const attachments = { [createAttachmentKey()]: register, [createAttachmentKey()]: setTabStop };
-	const anchorProps = $derived({
-		...rest,
-		...handlers,
-		...(disabled && { "aria-disabled": true, tabindex: undefined }),
-		...attachments,
+	const anchorProps = $derived.by(() => {
+		const merged: HTMLAttributes<HTMLElement> = {
+			...rest,
+			onkeydown: handleEvent,
+			...(disabled && { "aria-disabled": true, tabindex: undefined }),
+			...attachments,
+		};
+		// `handleEvent` calls these.
+		for (const name of LISTENED_EVENTS) delete merged[`on${name}`];
+		return merged;
 	});
 </script>
 
