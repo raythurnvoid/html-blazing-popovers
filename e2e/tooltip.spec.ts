@@ -1,7 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+// The `svelte-*` projects run this file against the Svelte stories, which have the same names.
+const is_svelte = () => test.info().project.name.startsWith("svelte-");
+
 async function openStory(page: Page, id: string) {
-	await page.goto(`/iframe.html?id=tooltip--${id}&viewMode=story`);
+	await page.goto(`/iframe.html?id=${is_svelte() ? "svelte-" : ""}tooltip--${id}&viewMode=story`);
 	await expect(page.locator("#storybook-root").getByRole("button").first()).toBeVisible();
 }
 
@@ -177,6 +180,7 @@ test("a press on the open trigger keeps the tooltip open", async ({ page }) => {
 });
 
 test("StrictMode hover opens one tooltip", async ({ page }) => {
+	test.skip(is_svelte(), "StrictMode is a React feature");
 	await openStory(page, "strict-hover");
 	await recordToggles(page);
 	await button(page, "Save").hover();
@@ -311,6 +315,18 @@ test("Escape closes only the tooltip inside a modal dialog", async ({ page }) =>
 	await expect(dialog).toBeVisible();
 
 	await page.keyboard.press("Escape");
+	await expect(dialog).toBeHidden();
+});
+
+test("consumeEscape={false}: one Escape closes the tooltip and the modal dialog", async ({ page }) => {
+	await openStory(page, "escape-passes-through");
+	await button(page, "Open dialog").click();
+	const dialog = page.getByRole("dialog");
+	await button(page, "Save").hover();
+	await expect(tip(page)).toBeVisible({ timeout: 1000 });
+
+	await page.keyboard.press("Escape");
+	await expect(tip(page)).toHaveCount(0);
 	await expect(dialog).toBeHidden();
 });
 
@@ -502,6 +518,7 @@ test("a controlled close blocks the resting pointer until it leaves", async ({ p
 });
 
 test("StrictMode controlled open shows one tooltip", async ({ page }) => {
+	test.skip(is_svelte(), "StrictMode is a React feature");
 	await openStory(page, "strict-controlled");
 	await expect(tip(page)).toBeVisible();
 	await expect(page.locator(".np-TooltipPositioner")).toHaveCount(1);
@@ -971,6 +988,23 @@ test("showOnHover can skip hover while the anchor is in some state", async ({ pa
 	await page.mouse.move(5, 5);
 	await button(page, "Menu").hover();
 	await expect(tip(page)).toBeVisible({ timeout: 500 });
+});
+
+test("showOnFocus can skip a focus, and hover still opens", async ({ page }) => {
+	await openStory(page, "show-on-focus");
+	await focusByKeyboard({ page, before: "Before" });
+	await expect(button(page, "Save")).toBeFocused();
+	await expect(tip(page)).toBeVisible({ timeout: 150 });
+
+	await page.getByLabel("Skip focus").check();
+	await focusByKeyboard({ page, before: "Before" });
+	await expect(button(page, "Save")).toBeFocused();
+	// The skipped focus still counts as a keyboard focus, so a later key does not open the tooltip.
+	await page.keyboard.press("ArrowDown");
+	await page.waitForTimeout(100);
+	await expectNoTip(page);
+	await button(page, "Save").hover();
+	await expect(tip(page)).toBeVisible({ timeout: 1000 });
 });
 
 test("scrolling keeps the tooltip open and hides it while the anchor is out of view", async ({ page, browserName }) => {

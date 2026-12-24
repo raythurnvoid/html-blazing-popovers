@@ -623,6 +623,25 @@ export const ShowOnHover: Story = {
 	},
 };
 
+export const ShowOnFocus: Story = {
+	render: function Render() {
+		const [skip, setSkip] = useState(false);
+
+		return (
+			<div className="story-row">
+				<label>
+					<input type="checkbox" checked={skip} onChange={(event) => setSkip(event.currentTarget.checked)} /> Skip focus
+				</label>
+				<button type="button">Before</button>
+				<TooltipProvider placement="bottom">
+					<TooltipAnchor showOnFocus={() => !skip} render={<button type="button">Save</button>} />
+					<Tooltip className="story-Tooltip">Save the file</Tooltip>
+				</TooltipProvider>
+			</div>
+		);
+	},
+};
+
 export const ScrollContainer: Story = {
 	render: () => (
 		<div className="story-scroll" data-testid="scroller">
@@ -668,6 +687,24 @@ export const InDialog: Story = {
 				<dialog ref={dialog} aria-label="Settings">
 					<p>Escape closes the tooltip first, then the dialog.</p>
 					<Tip label="Save" tip="Save the settings" placement="bottom" />
+				</dialog>
+			</>
+		);
+	},
+};
+
+export const EscapePassesThrough: Story = {
+	render: function Render() {
+		const dialog = useRef<HTMLDialogElement>(null);
+
+		return (
+			<>
+				<button type="button" onClick={() => dialog.current?.showModal()}>
+					Open dialog
+				</button>
+				<dialog ref={dialog} aria-label="Settings">
+					<p>One Escape closes the tooltip and the dialog.</p>
+					<Tip label="Save" tip="Save the settings" placement="bottom" consumeEscape={false} />
 				</dialog>
 			</>
 		);

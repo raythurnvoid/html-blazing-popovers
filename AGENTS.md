@@ -5,7 +5,7 @@ Read [README.md](README.md) and [.agents/skills/native-popovers/SKILL.md](.agent
 ## Rules
 
 - Use `pnpm`. Run Node through Vite Plus: `vp env exec ...`.
-- Lint with `vp env exec pnpm lint` (TypeScript 7, oxlint, oxfmt check) and format with `vp env exec pnpm format`. Do not add Prettier or ESLint.
+- Lint with `vp env exec pnpm lint` (TypeScript 7, svelte-check, oxlint, oxfmt check) and format with `vp env exec pnpm format`. Do not add Prettier or ESLint.
 - The code must stay safe for the React Compiler. Components render only from the `useSyncExternalStore` snapshot, never from mutable controller state.
 - Do not add `@floating-ui/dom` or any measurement loop. Positioning is CSS Anchor Positioning only.
 - Keep these public names, each module split in regions. Do not add an index barrel; `package.json` exports each module path.
@@ -15,6 +15,8 @@ Read [README.md](README.md) and [.agents/skills/native-popovers/SKILL.md](.agent
   - `src/hovercard/hovercard.tsx`: `HovercardProvider`, `HovercardAnchor`, `HovercardDisclosure`, `Hovercard`, `HovercardArrow`.
   - `src/select/select.tsx`: `SelectProvider`, `SelectLabel`, `Select`, `SelectPopover`, `SelectSearch`, `SelectList`, `SelectItem` (with the attached `SelectItem.useActive`), `SelectGroup`, `SelectGroupLabel`.
   - `src/combobox/combobox.tsx`: `ComboboxProvider`, `ComboboxLabel`, `Combobox`, `ComboboxPopover`, `ComboboxList`, `ComboboxItem`, `ComboboxGroup`, `ComboboxGroupLabel`, `ComboboxCancel`.
+  - `src/svelte/tooltip/tooltip.ts`: the same four tooltip names for Svelte 5, and the `tooltip()` attachment.
+- React and Svelte share the controller, `tooltip-anchor.ts`, `arrow-style.ts`, and the CSS files. Put behavior there, not in a component, and do not import a framework in them. After a change in a shared file, run `e2e/tooltip.spec.ts` for both.
 - Do not add Ariakit store props. The supported props are listed in the README.
 - Storybook and Playwright use port `6116`. Do not use `5173` or `6006`.
 - Playwright must use its own Chromium. Do not drive the user's signed-in browser.
@@ -23,4 +25,4 @@ Read [README.md](README.md) and [.agents/skills/native-popovers/SKILL.md](.agent
 - One exception: `SelectItem.useActive(value)` lets a caller's row render when that row becomes active or stops being active (for tab order of inline row actions). No library part calls it.
 - Keep library CSS in `@layer native_popovers` with `:where()` selectors.
 - Reference checkouts live under `references/`. Do not import them into `src/`.
-- Use tab indentation in `.ts`, `.tsx`, and `.css` files.
+- Use tab indentation in `.ts`, `.tsx`, `.svelte`, and `.css` files.

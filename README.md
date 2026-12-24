@@ -2,7 +2,7 @@
 
 A small React layer for floating UI. It uses the Popover API and CSS Anchor Positioning. It does not use Floating UI.
 
-It has a tooltip, a click popover, a menu with submenus and a context menu mode, a hovercard, a select (with an optional search input), and an editable combobox.
+It has a tooltip, a click popover, a menu with submenus and a context menu mode, a hovercard, a select (with an optional search input), and an editable combobox. The tooltip also has a [Svelte version](#svelte).
 
 ## Why this exists
 
@@ -83,8 +83,8 @@ All four components live in `src/tooltip/tooltip.tsx`, one region each, with the
 
 The names match the Ariakit pieces that `MyTooltip` rendered before it moved here:
 
-- `TooltipProvider` — `placement`, `timeout`, `skipTimeout`, `open`, `setOpen`, `children`
-- `TooltipAnchor` — `render` (an element or a function), `children`, `focusable`, `disabled`, `showOnHover`, and any HTML props such as `tabIndex`, `className`, or handlers
+- `TooltipProvider` — `placement`, `timeout`, `skipTimeout`, `consumeEscape`, `open`, `setOpen`, `children`
+- `TooltipAnchor` — `render` (an element or a function), `children`, `focusable`, `disabled`, `showOnHover`, `showOnFocus`, and any HTML props such as `tabIndex`, `className`, or handlers
 - `Tooltip` — `children`, `gutter`, `unmountOnHide`, `interactive`, `portal`, and any div props for the content
 - `TooltipArrow` — `size`, `borderWidth`, and any div props
 
@@ -93,6 +93,10 @@ The names match the Ariakit pieces that `MyTooltip` rendered before it moved her
 `TooltipAnchor` merges props like Ariakit. Without `render`, it is a `div` around `children`. With a `render` element, the element's own values win, class names and styles join, and every handler runs. The tooltip's own handler runs last and skips when an earlier one called `preventDefault()`. A function `render` gets the merged props and must spread them.
 
 `showOnHover={false}` stops hover from showing the tip. A function gets the pointer move event and is asked on each move, like Ariakit, so it can skip hover while the anchor is in some state (for example, `aria-expanded="true"` while its menu is open). Focus still shows the tip.
+
+`showOnFocus` does the same for keyboard focus. A function can skip a focus that the user did not move, for example the one a dialog sets when it opens. Hover still shows the tip, and the Tab order does not change.
+
+`consumeEscape={false}` lets the Escape press that closes the tip go on to the layer or the dialog under it, so one press closes both. The default, `true`, closes only the tip.
 
 `interactive` defaults to `true`: the pointer can cross the gap into the tooltip, and its text can be selected or clicked. With `interactive={false}`, the tooltip and its gap strips let the pointer pass through to the page, so leaving the anchor closes the tooltip. Use it for tooltips over dense lists, where a tip under one row must not catch the pointer on its way to the next row.
 
@@ -185,6 +189,49 @@ Only Chromium sends a `contextmenu` event after Shift+F10 or the ContextMenu key
 Safari does not focus a button, checkbox, or radio on click unless it has an explicit `tabIndex`. Like Ariakit's `Focusable`, the anchor sets `tabIndex={0}` on those elements in Safari. Without it, a click would not focus the anchor, so the next key press could not open the tip. `PopoverDisclosure` does the same.
 
 The popover tests skip nothing. Two WebKit habits shaped them: a click does not focus a plain button (the outside-click test clicks an input), and Shift+Tab from the focused popover content moves to the first element inside it, not to the trigger (the close test focuses the trigger directly).
+
+## Svelte
+
+`src/svelte/tooltip/` is the tooltip for Svelte 5.29 and later. It uses the same controller, anchor rules, placement map, arrow code, and CSS files as the React tooltip, so everything above is true for it too. `e2e/tooltip.spec.ts` runs against both. Only the tooltip has a Svelte version. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
+
+React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `native-popovers/svelte/tooltip`. The app's Vite must have `@sveltejs/vite-plugin-svelte`, because the package ships source files.
+
+A plain text needs one attachment, about as short as `title="..."`:
+
+```svelte
+<button aria-label="Save" {@attach tooltip("Save the file", { placement: "bottom", class: "tip" })}>…</button>
+```
+
+- The options are `placement`, `timeout`, `skipTimeout`, `consumeEscape`, `showOnHover`, `showOnFocus`, `gutter`, and `interactive`. Every other one goes to the content element, such as `class` or `data-*`.
+- A changed text updates the open tooltip. An empty text closes it, and never opens it.
+- The text can be a function. It gets the element each time, for example to show a text only while the layout cuts it: `tooltip((el) => (el.scrollWidth > el.clientWidth ? el.textContent : null))`.
+- It never adds a Tab stop or an ARIA attribute. An icon button needs its own `aria-label`.
+- An idle element has two listeners and nothing else. The first hover or focus makes the rest.
+- The content goes into the closest `<dialog>` or popover, or into `body`. Outside an open modal dialog it would be inert. Next to the element, its text could join the name of a label or a button.
+
+For anything else, use the four components. The names, props, and defaults are the ones of React:
+
+```svelte
+<TooltipProvider placement="bottom">
+	<TooltipAnchor>
+		{#snippet render(props)}
+			<button type="button" {...props}>Save</button>
+		{/snippet}
+	</TooltipAnchor>
+	<Tooltip>
+		Save the file
+		<TooltipArrow />
+	</Tooltip>
+</TooltipProvider>
+```
+
+What differs from React:
+
+- `render` is a snippet that gets the props and must spread them. There is no element `render`. The snippet decides what wins: an attribute after the spread replaces the one from `TooltipAnchor`, so join `class`, `style`, and handlers there.
+- There is no `ref` prop. Use `{@attach ...}` on `TooltipAnchor`, `Tooltip`, or `TooltipArrow`.
+- There is no `portal` prop. React only accepts it for old call sites.
+- `open` has no `bind:`. Use `open` with `setOpen`, so a parent can refuse a change.
+- Style a moving anchor with `style:` directives. When a `style="..."` string changes, Svelte writes the whole attribute again, and an open tooltip loses its `anchor-name`.
 
 ## Popover
 
@@ -463,9 +510,9 @@ vp env exec pnpm exec playwright test
 vp env exec pnpm exec playwright test --project=chromium
 ```
 
-Playwright starts Storybook, and `e2e/warm-up.ts` loads one story of each file before the tests. After a source change, the first load waits while Vite compiles, and without the warm-up the first test of each worker can time out. The first command runs Playwright's own Chromium, WebKit, and Firefox. The second runs Chromium only. Do not use the signed-in Edge profile. Touch and pen checks use CDP input, so they run in Chromium only.
+Playwright starts Storybook, and `e2e/warm-up.ts` loads one story of each file before the tests. After a source change, the first load waits while Vite compiles, and without the warm-up the first test of each worker can time out. The first command runs Playwright's own Chromium, WebKit, and Firefox, and each one again as `svelte-chromium`, `svelte-webkit`, and `svelte-firefox` for the Svelte tooltip. The second runs Chromium only. The Svelte projects skip only the two StrictMode tests. Do not use the signed-in Edge profile. Touch and pen checks use CDP input, so they run in Chromium only.
 
-Every story in `src/tooltip/tooltip.stories.tsx`, `src/popover/popover.stories.tsx`, `src/menu/menu.stories.tsx`, `src/hovercard/hovercard.stories.tsx`, `src/select/select.stories.tsx`, and `src/combobox/combobox.stories.tsx` is a manual check too. `ManyRows` mounts 1000 anchors for a performance check. `AriakitParity` shows each native popover next to an Ariakit one with the same placement and gutter.
+Every story in `src/tooltip/tooltip.stories.tsx`, `src/svelte/tooltip/tooltip.stories.tsx`, `src/popover/popover.stories.tsx`, `src/menu/menu.stories.tsx`, `src/hovercard/hovercard.stories.tsx`, `src/select/select.stories.tsx`, and `src/combobox/combobox.stories.tsx` is a manual check too. `ManyRows` mounts 1000 anchors for a performance check. `AriakitParity` shows each native popover next to an Ariakit one with the same placement and gutter.
 
 Unit tests cover the placement map, the typeahead, the list key steps, and the grace area:
 
@@ -473,7 +520,7 @@ Unit tests cover the placement map, the typeahead, the list key steps, and the g
 vp env exec pnpm test
 ```
 
-Lint runs TypeScript 7, oxlint (type-aware, with the React Compiler rules, like the t3-chat app), and the oxfmt check. `format` rewrites the files:
+Lint runs TypeScript 7, svelte-check, oxlint (type-aware, with the React Compiler rules, like the t3-chat app), and the oxfmt check. svelte-check needs TypeScript 6 or 7.1, so `lint:svelte` gets it with its own TypeScript through `pnpm dlx`. `format` rewrites the files:
 
 ```sh
 vp env exec pnpm lint

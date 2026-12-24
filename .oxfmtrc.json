@@ -6,5 +6,6 @@
 	"arrowParens": "always",
 	"endOfLine": "lf",
 	"proseWrap": "preserve",
-	"sortPackageJson": false
+	"sortPackageJson": false,
+	"svelte": true
 }

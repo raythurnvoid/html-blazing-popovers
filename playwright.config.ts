@@ -11,9 +11,11 @@ export default defineConfig({
 		trace: "on-first-retry",
 	},
 	projects: [
-		{ name: "chromium", use: { browserName: "chromium" } },
-		{ name: "webkit", use: { browserName: "webkit" } },
-		{ name: "firefox", use: { browserName: "firefox" } },
+		...(["chromium", "webkit", "firefox"] as const).flatMap((browserName) => [
+			{ name: browserName, testIgnore: "svelte-*", use: { browserName } },
+			// The Svelte tooltip runs the same tooltip spec, plus its own.
+			{ name: `svelte-${browserName}`, testMatch: ["tooltip.spec.ts", "svelte-*"], use: { browserName } },
+		]),
 	],
 	webServer: {
 		command: "pnpm exec storybook dev -p 6116 --ci",

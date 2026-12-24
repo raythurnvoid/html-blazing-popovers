@@ -13,11 +13,16 @@
 		"./hovercard": "./src/hovercard/hovercard.tsx",
 		"./select": "./src/select/select.tsx",
 		"./combobox": "./src/combobox/combobox.tsx",
-		"./placement": "./src/layer/placement.ts"
+		"./placement": "./src/layer/placement.ts",
+		"./svelte/tooltip": {
+			"svelte": "./src/svelte/tooltip/tooltip.ts",
+			"default": "./src/svelte/tooltip/tooltip.ts"
+		}
 	},
 	"scripts": {
-		"lint": "pnpm lint:tsc && pnpm lint:oxlint && pnpm format:check",
+		"lint": "pnpm lint:tsc && pnpm lint:svelte && pnpm lint:oxlint && pnpm format:check",
 		"lint:tsc": "tsc --noEmit",
+		"lint:svelte": "pnpm --package=svelte-check@4.8.2 --package=typescript@6.0.3 dlx svelte-check --fail-on-warnings",
 		"lint:oxlint": "oxlint --type-aware src e2e .storybook",
 		"format": "oxfmt --write src e2e .storybook .agents README.md AGENTS.md package.json tsconfig.json .oxfmtrc.json playwright.config.ts vitest.config.ts oxlint.config.ts",
 		"format:check": "oxfmt --check src e2e .storybook .agents README.md AGENTS.md package.json tsconfig.json .oxfmtrc.json playwright.config.ts vitest.config.ts oxlint.config.ts",
@@ -26,7 +31,16 @@
 		"test:e2e": "playwright test"
 	},
 	"peerDependencies": {
-		"react": "^19.0.0"
+		"react": "^19.0.0",
+		"svelte": "^5.29.0"
+	},
+	"peerDependenciesMeta": {
+		"react": {
+			"optional": true
+		},
+		"svelte": {
+			"optional": true
+		}
 	},
 	"devDependencies": {
 		"@ariakit/react": "0.4.42",
@@ -34,6 +48,7 @@
 		"@rolldown/plugin-babel": "^0.2.4",
 		"@storybook/addon-docs": "^10.6.0",
 		"@storybook/react-vite": "^10.6.0",
+		"@sveltejs/vite-plugin-svelte": "7.3.1",
 		"@types/node": "24.19.2",
 		"@types/react": "19.3.0",
 		"@types/react-dom": "19.3.0",
@@ -46,6 +61,7 @@
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"storybook": "^10.6.0",
+		"svelte": "5.57.3",
 		"typescript": "7.0.2",
 		"vite": "8.3.4",
 		"vitest": "5.0.5"

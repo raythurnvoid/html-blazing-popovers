@@ -6,6 +6,7 @@ export type TooltipOptions = {
 	placement: Placement;
 	timeout: number;
 	skipTimeout: number;
+	consumeEscape: boolean;
 	open: boolean | undefined;
 	setOpen: ((open: boolean) => void) | undefined;
 };
@@ -27,7 +28,19 @@ function is_node(target: EventTarget | null): target is Node {
 }
 
 /**
- * The state of one tooltip. Hover and focus change it without a React render.
+ * Close on Escape without a place in the layer stack. The press goes on to the layer or the dialog
+ * under the tooltip, as if the tooltip was not there.
+ */
+function escape_listen(win: Window, escape: () => void) {
+	const listener = (event: KeyboardEvent) => {
+		if (event.key === "Escape" && !event.isComposing) escape();
+	};
+	win.addEventListener("keydown", listener, true);
+	return () => win.removeEventListener("keydown", listener, true);
+}
+
+/**
+ * The state of one tooltip. Hover and focus change it without a React render or a Svelte update.
  * Only `Tooltip` subscribes, so the anchor and its parent never render during hover.
  */
 export function createTooltip(initial: TooltipOptions) {
@@ -100,7 +113,7 @@ export function createTooltip(initial: TooltipOptions) {
 			// `source` ties the popover to the anchor for focus order and for popover nesting.
 			if (!shownPositioner.matches(":popover-open")) shownPositioner.showPopover({ source: shownAnchor });
 
-			const removeLayer = layer_stack_add(win, { escape });
+			const removeLayer = options.consumeEscape ? layer_stack_add(win, { escape }) : escape_listen(win, escape);
 			const outside = (event: Event) => {
 				if (inside(event.target)) return;
 				// Focus can leave through a control inside the tooltip. The anchor never sees a blur then, so act like one.

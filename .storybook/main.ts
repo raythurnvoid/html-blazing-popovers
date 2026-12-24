@@ -1,5 +1,6 @@
 import babel from "@rolldown/plugin-babel";
 import type { StorybookConfig } from "@storybook/react-vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { reactCompilerPreset } from "@vitejs/plugin-react";
 
 const config: StorybookConfig = {
@@ -19,6 +20,7 @@ const config: StorybookConfig = {
 	viteFinal(viteConfig) {
 		viteConfig.plugins = [
 			...(viteConfig.plugins ?? []),
+			svelte(),
 			babel({
 				presets: [reactCompilerPreset({ target: "19" })],
 			}),

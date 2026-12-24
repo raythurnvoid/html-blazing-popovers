@@ -57,7 +57,7 @@ Render only from the `useSyncExternalStore` snapshot (`{ open, placement }`, a n
 
 The anchor gets its `anchor-name` only while open, written straight to the DOM. Do not add the tooltip id to the anchor's `aria-describedby`: like Ariakit, the tooltip leaves it alone, because many anchors already carry the tooltip text as their name or description.
 
-`Tooltip`'s `interactive={false}` sets `data-interactive="false"` on the positioner, and one CSS rule turns off pointer events on the gap strips and the content. `TooltipAnchor`'s `showOnHover` is checked in the `onPointerMove` branch of `handleInternal`, like Ariakit's mouse-move check.
+`Tooltip`'s `interactive={false}` sets `data-interactive="false"` on the positioner, and one CSS rule turns off pointer events on the gap strips and the content. The hover, focus, and key rules of an anchor are in `src/tooltip/tooltip-anchor.ts`. `showOnHover` is checked there on each pointer move, like Ariakit's mouse-move check.
 
 `Tooltip` renders a positioner (`np-TooltipPositioner`, the popover) and the content (`np-Tooltip`). The positioner owns placement and the gap. The content gets the user props.
 
@@ -80,6 +80,15 @@ Outside `pointerdown`, `contextmenu`, and `focusin` close it. When it closes wit
 A pending show timer must survive a rerender. Pointer move must not restart it. A pending hide must be cancelled if the pointer comes back.
 
 StrictMode detaches and attaches refs. `setPositioner(null)` syncs in a microtask, so a ref swap does not hide and show the tooltip. The e2e test "StrictMode hover opens one tooltip" checks that `beforetoggle` fires only open and closed.
+
+## Svelte tooltip
+
+`src/svelte/tooltip/` has one component file per part, because a `.svelte` file holds one component. `tooltip.ts` is the module that the package exports. The components only bind the shared files to Svelte: `createSubscriber` does the job of `useSyncExternalStore`, attachments do the job of refs, and `on` from `svelte/events` runs the anchor rules after the handlers in the markup.
+
+- Call the controller inside `untrack` in an effect. `configure()` can call a caller's `setOpen`, and the effect must not depend on what that reads.
+- Do not call a variable `props` or `state` in a file that uses `$props` or `$state`. Svelte then reads the rune as a store.
+- `tooltip-attachment.svelte.ts` is the short form. When a text changes, Svelte runs the cleanup and the attachment again. The tooltip is kept per element and released in a microtask, so an open one stays open.
+- Prop types are in `tooltip-types.ts`, because `tsc` cannot read types from a `.svelte` file.
 
 ## Popover
 
@@ -195,11 +204,11 @@ vp env exec pnpm test
 vp env exec pnpm exec playwright test
 ```
 
-`lint` runs TypeScript 6, oxlint (type-aware, React Compiler rules), and the oxfmt check. Fix formatting with `vp env exec pnpm format`. Keep the explicit path list in the format scripts: formatting `.` walks into `references/`.
+`lint` runs TypeScript 7, svelte-check, oxlint (type-aware, React Compiler rules), and the oxfmt check. Fix formatting with `vp env exec pnpm format`. Keep the explicit path list in the format scripts: formatting `.` walks into `references/`.
 
 Storybook runs the React Compiler, like the t3-chat app. Check compiled output when a render bug looks impossible: fetch `/src/tooltip/tooltip.tsx` from the Storybook server and read the `_c(...)` cache blocks.
 
-`playwright test` runs Chromium, WebKit, and Firefox. Add `--project=chromium` for a quick run. A test that hits a known browser gap uses `test.skip(browserName === ..., reason)` and the gap goes in the README "Browser notes". Skip the test or split out the failing part; never loosen an assertion for one browser.
+`playwright test` runs Chromium, WebKit, and Firefox, and the `svelte-*` projects for the Svelte tooltip. Add `--project=chromium --project=svelte-chromium` for a quick run. A test that hits a known browser gap uses `test.skip(browserName === ..., reason)` and the gap goes in the README "Browser notes". Skip the test or split out the failing part; never loosen an assertion for one browser.
 
 `storybook build` uses `cssMinify: "esbuild"`, because lightningcss cannot parse `@container anchored(...)` yet. Keep that until lightningcss ships it.
 

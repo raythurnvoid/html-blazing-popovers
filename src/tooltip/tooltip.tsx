@@ -12,7 +12,6 @@ import {
 	type CSSProperties,
 	type FocusEvent,
 	type HTMLAttributes,
-	type KeyboardEvent,
 	type PointerEvent,
 	type ReactNode,
 	type Ref,
@@ -36,6 +35,7 @@ import {
 } from "../layer/placement.ts";
 import { LayerArrow, type LayerArrowHost_ClassNames, type LayerArrowHost_CssVars } from "../layer/arrow.tsx";
 import { createTooltip, type TooltipController } from "./tooltip-controller.ts";
+import { createTooltipAnchor } from "./tooltip-anchor.ts";
 import "./tooltip.css";
 
 // #region context
@@ -69,6 +69,12 @@ export type TooltipProviderProps = {
 	 */
 	skipTimeout?: number;
 	/**
+	 * Use up the Escape press that closes the tooltip, so one press closes one layer. With `false`,
+	 * the same press also reaches the layer or the dialog under the tooltip.
+	 * @default true
+	 */
+	consumeEscape?: boolean;
+	/**
 	 * Controlled open state. `true` forces it open, `false` forces it closed. Omit it for uncontrolled.
 	 */
 	open?: boolean;
@@ -93,8 +99,8 @@ export type TooltipProviderProps = {
  * ```
  */
 export const TooltipProvider = memo(function TooltipProvider(props: TooltipProviderProps) {
-	const { children, placement = "top", timeout = 500, skipTimeout = 300, open, setOpen } = props;
-	const options = { placement, timeout, skipTimeout, open, setOpen };
+	const { children, placement = "top", timeout = 500, skipTimeout = 300, consumeEscape = true, open, setOpen } = props;
+	const options = { placement, timeout, skipTimeout, consumeEscape, open, setOpen };
 	const [tooltip] = useState(() => createTooltip(options));
 
 	useLayoutEffect(() => {
@@ -132,8 +138,16 @@ export type TooltipAnchorProps = HTMLAttributes<HTMLElement> & {
 	 * @default true
 	 */
 	showOnHover?: boolean | ((event: PointerEvent<HTMLElement>) => boolean);
+	/**
+	 * Show the tooltip on keyboard focus. A function is asked each time, so it can skip a focus that the
+	 * user did not move, for example the one a dialog sets when it opens. Unlike `focusable`, it does not
+	 * change the tab order.
+	 * @default true
+	 */
+	showOnFocus?: boolean | (() => boolean);
 };
 
+// The events that `createTooltipAnchor` reads.
 const ANCHOR_EVENT_NAMES = new Set([
 	"onPointerEnter",
 	"onPointerMove",
@@ -142,87 +156,47 @@ const ANCHOR_EVENT_NAMES = new Set([
 	"onFocus",
 	"onBlur",
 	"onKeyDown",
-] as const);
-
-type AnchorEventName = typeof ANCHOR_EVENT_NAMES extends Set<infer Name> ? Name : never;
+]);
 
 const DISABLEABLE_TAGS = new Set(["button", "fieldset", "input", "optgroup", "option", "select", "textarea"]);
-
-const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "Control", "Meta", "Shift"]);
 
 /**
  * The element that shows the tooltip on hover and on keyboard focus.
  * Hover and focus do not render it again. Like Ariakit, it does not add the tooltip to its `aria-describedby`.
  */
 export const TooltipAnchor = memo(function TooltipAnchor(props: TooltipAnchorProps) {
-	const { ref, render, focusable = true, disabled = false, showOnHover = true, children, ...rest } = props;
+	const {
+		ref,
+		render,
+		focusable = true,
+		disabled = false,
+		showOnHover = true,
+		showOnFocus = true,
+		children,
+		...rest
+	} = props;
 	const tooltip = useTooltipContext("TooltipAnchor");
 	const renderElement = isValidElement<Record<string, unknown>>(render) ? render : null;
-	// Whether the current focus came from the keyboard. Reset on blur.
-	const keyboardFocus = useRef(false);
+	const [handleAnchorEvent] = useState(() => createTooltipAnchor(tooltip));
 	const element = useRef<HTMLElement | null>(null);
 
 	// One stable handler for every tooltip event. It reads refs, so it must be a useFn: the React
 	// Compiler cannot tell that the merged props below are only called as event handlers.
-	const handleInternal = useFn((name: AnchorEventName, event: SyntheticEvent<HTMLElement>) => {
-		// An earlier handler that called preventDefault takes the event. Escape is the exception: the layer
-		// stack marks a used Escape before React sees it, and the key handler must still record it.
-		if (event.defaultPrevented && (event as KeyboardEvent<HTMLElement>).key !== "Escape") return;
-		switch (name) {
-			case "onPointerEnter":
-				// Touch never opens a tooltip. Chrome's mouse events after a tap are not pointer events.
-				if ((event as PointerEvent<HTMLElement>).pointerType === "touch" || disabled) return;
-				tooltip.pointerEnter();
-				return;
-			case "onPointerMove":
-				if ((event as PointerEvent<HTMLElement>).pointerType === "touch" || disabled) return;
-				if (typeof showOnHover === "function" ? !showOnHover(event as PointerEvent<HTMLElement>) : !showOnHover) return;
-				tooltip.pointerMove(event.currentTarget);
-				return;
-			case "onPointerLeave":
-				tooltip.pointerLeave((event as PointerEvent<HTMLElement>).relatedTarget);
-				return;
-			case "onPointerDown":
-				tooltip.pointerDown();
-				return;
-			case "onFocus":
-				// Focus on a nested control belongs to that control.
-				if (event.target !== event.currentTarget || !focusable || disabled) return;
-				// :focus-visible is the browser's own keyboard check. A mouse press or a tap on a button does not match.
-				keyboardFocus.current = event.currentTarget.matches(":focus-visible");
-				if (keyboardFocus.current) tooltip.focus(event.currentTarget);
-				return;
-			case "onBlur":
-				if (event.target !== event.currentTarget) return;
-				keyboardFocus.current = false;
-				tooltip.blur((event as FocusEvent<HTMLElement>).relatedTarget);
-				return;
-			case "onKeyDown": {
-				const { key, altKey, ctrlKey, metaKey } = event as KeyboardEvent<HTMLElement>;
-				if (keyboardFocus.current || !focusable || disabled || event.target !== event.currentTarget) return;
-				if (altKey || ctrlKey || metaKey || MODIFIER_KEYS.has(key)) return;
-				// A key after a mouse focus switches to keyboard use once per focus, as in Ariakit.
-				// Escape counts too, so the next key cannot reopen the tooltip that Escape closed.
-				if (key === "Escape") {
-					keyboardFocus.current = true;
-					return;
-				}
-				const element = event.currentTarget;
-				// Let the other key handlers run first, and respect their preventDefault.
-				queueMicrotask(() => {
-					if (event.defaultPrevented || element.ownerDocument.activeElement !== element) return;
-					keyboardFocus.current = true;
-					tooltip.focus(element);
-				});
-			}
-		}
+	const handleInternal = useFn((event: SyntheticEvent<HTMLElement>) => {
+		handleAnchorEvent(event, {
+			focusable,
+			disabled,
+			showOnHover: () =>
+				typeof showOnHover === "function" ? showOnHover(event as PointerEvent<HTMLElement>) : showOnHover,
+			showOnFocus: () => (typeof showOnFocus === "function" ? showOnFocus() : showOnFocus),
+		});
 	});
 
 	const merged = merge_render_props({
 		props: { ...rest, children },
 		render,
 		internalNames: ANCHOR_EVENT_NAMES,
-		internal: (name, event) => handleInternal(name as AnchorEventName, event),
+		internal: (_name, event) => handleInternal(event),
 	});
 	if (disabled) {
 		merged["aria-disabled"] = true;
