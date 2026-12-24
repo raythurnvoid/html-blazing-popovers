@@ -1,9 +1,9 @@
 ---
-name: native-popovers
+name: html-blazing-popovers
 description: Native tooltip, popover, menu, hovercard, select, and combobox layer that uses the Popover API and CSS Anchor Positioning. Use when changing any of them (including submenus, the context menu, the search select, and inline row actions), their Storybook stories, or their Playwright tests.
 ---
 
-# native-popovers
+# html-blazing-popovers
 
 ## Decision
 

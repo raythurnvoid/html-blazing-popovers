@@ -1,4 +1,4 @@
-# native-popovers
+# html-blazing-popovers
 
 A small React layer for floating UI. It uses the Popover API and CSS Anchor Positioning. It does not use Floating UI.
 
@@ -72,7 +72,7 @@ Use `popover="manual"`. Open with `showPopover({ source })`. The popover top lay
 - All tooltips in one document share a small group: the open one and the warm window.
 - Escape goes through a small layer stack (`src/layer/layer-stack.ts`). Every layer in this package shares it, so one Escape closes one layer.
 
-All four components live in `src/tooltip/tooltip.tsx`, one region each, with their CSS in `tooltip.css` under the same region labels. Import them from `native-popovers/tooltip`. The placement type and list are in `native-popovers/placement` (`src/layer/placement.ts`), shared with the popover. There is no index barrel.
+All four components live in `src/tooltip/tooltip.tsx`, one region each, with their CSS in `tooltip.css` under the same region labels. Import them from `html-blazing-popovers/tooltip`. The placement type and list are in `html-blazing-popovers/placement` (`src/layer/placement.ts`), shared with the popover. There is no index barrel.
 
 `Tooltip` renders two elements:
 
@@ -196,7 +196,7 @@ The popover tests skip nothing. Two WebKit habits shaped them: a click does not 
 
 `src/svelte/tooltip/` is the tooltip for Svelte 5.29 and later. It uses the same controller, anchor rules, placement map, arrow code, and CSS files as the React tooltip, so everything above is true for it too, except for the list at the end of this part. `e2e/tooltip.spec.ts` runs against both. Only the tooltip has a Svelte version. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
 
-React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `native-popovers/svelte/tooltip`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`. An app that uses `TooltipArrow` also needs `build.cssMinify: "esbuild"` or `false`, for the reason in [In t3-chat](#in-t3-chat).
+React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `html-blazing-popovers/svelte/tooltip`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`. An app that uses `TooltipArrow` also needs `build.cssMinify: "esbuild"` or `false`, for the reason in [In t3-chat](#in-t3-chat).
 
 A plain text needs one attachment, about as short as `title="..."`:
 
@@ -239,7 +239,7 @@ What differs from React:
 
 ## Popover
 
-`src/popover/popover.tsx` is a click popover: a non-modal dialog next to its trigger. It is built like the tooltip: one controller per provider (`src/popover/popover-controller.ts`), `popover="manual"`, `showPopover({ source })`, and CSS anchor positioning. Import it from `native-popovers/popover`.
+`src/popover/popover.tsx` is a click popover: a non-modal dialog next to its trigger. It is built like the tooltip: one controller per provider (`src/popover/popover-controller.ts`), `popover="manual"`, `showPopover({ source })`, and CSS anchor positioning. Import it from `html-blazing-popovers/popover`.
 
 The names match the Ariakit pieces that `MyPopover` used before it moved here:
 
@@ -291,7 +291,7 @@ Ariakit is the behavior reference. These are checked in `e2e/popover.spec.ts`:
 
 ## Menu
 
-`src/menu/menu.tsx` is a WAI-ARIA menu with submenus and a context menu mode. It is built like the popover: one plain controller per menu level (`src/menu/menu-controller.ts`), `popover="manual"`, `showPopover({ source })`, and CSS anchor positioning. Import it from `native-popovers/menu`.
+`src/menu/menu.tsx` is a WAI-ARIA menu with submenus and a context menu mode. It is built like the popover: one plain controller per menu level (`src/menu/menu-controller.ts`), `popover="manual"`, `showPopover({ source })`, and CSS anchor positioning. Import it from `html-blazing-popovers/menu`.
 
 The names match the Ariakit pieces that `MyMenu` and `MyContextMenu` used:
 
@@ -354,7 +354,7 @@ Ariakit is the behavior reference, with the changes listed below. These are chec
 
 ## Hovercard
 
-`src/hovercard/hovercard.tsx` is a card that opens on hover, with a separate button for the keyboard. It is built like the popover: one controller per provider (`src/hovercard/hovercard-controller.ts`), `popover="manual"`, `showPopover({ source })`, and CSS anchor positioning. Import it from `native-popovers/hovercard`.
+`src/hovercard/hovercard.tsx` is a card that opens on hover, with a separate button for the keyboard. It is built like the popover: one controller per provider (`src/hovercard/hovercard-controller.ts`), `popover="manual"`, `showPopover({ source })`, and CSS anchor positioning. Import it from `html-blazing-popovers/hovercard`.
 
 The names match the Ariakit pieces that `MyHoverCard` used:
 
@@ -393,7 +393,7 @@ Ariakit is the behavior reference. These are checked in `e2e/hovercard.spec.ts`:
 
 ## Select
 
-`src/select/select.tsx` is a WAI-ARIA select-only combobox: a trigger and a list of options, with an optional search input. It is built like the menu: one controller per provider (`src/select/select-controller.ts`), `popover="manual"`, `showPopover({ source })`, and CSS anchor positioning. Import it from `native-popovers/select`.
+`src/select/select.tsx` is a WAI-ARIA select-only combobox: a trigger and a list of options, with an optional search input. It is built like the menu: one controller per provider (`src/select/select-controller.ts`), `popover="manual"`, `showPopover({ source })`, and CSS anchor positioning. Import it from `html-blazing-popovers/select`.
 
 The names match the Ariakit pieces that `MySelect` and `MySearchSelect` used:
 
@@ -453,7 +453,7 @@ An option can hold buttons, like a star button in a thread row. Keep the option 
 
 ## Combobox
 
-`src/combobox/combobox.tsx` is an editable combobox: a text input with a list of options that the caller filters. It is built like the select: one controller per provider (`src/combobox/combobox-controller.ts`), `popover="manual"`, and CSS anchor positioning. It calls `showPopover()` without `source`: focus stays in the input, so Tab must reach the next element in the DOM, like Ariakit. Import it from `native-popovers/combobox`.
+`src/combobox/combobox.tsx` is an editable combobox: a text input with a list of options that the caller filters. It is built like the select: one controller per provider (`src/combobox/combobox-controller.ts`), `popover="manual"`, and CSS anchor positioning. It calls `showPopover()` without `source`: focus stays in the input, so Tab must reach the next element in the DOM, like Ariakit. Import it from `html-blazing-popovers/combobox`.
 
 The names match the Ariakit pieces that `MyCombobox` used:
 
@@ -541,6 +541,8 @@ This repo is a t3-chat submodule at `packages/native-popovers`. It is not publis
 
 Inside t3-chat the root workspace installs this package, so keep no `pnpm-workspace.yaml` here: pnpm 12 would warn on every root command that its settings do not apply. A standalone clone installs with `vp env exec pnpm install --allow-build=esbuild`.
 
+The app keeps its old import name `native-popovers/...`. Its `package.json` maps that name to this package: `"native-popovers": "workspace:html-blazing-popovers@*"`.
+
 `MyTooltip` renders `TooltipProvider`, `TooltipAnchor`, `Tooltip`, and `TooltipArrow` from this package. `MyPopover` renders `PopoverProvider`, `PopoverDisclosure`, `Popover`, and `PopoverDismiss`. The `My*` components and their call sites kept their JSX. Keep this app setup (`packages/app/src/components/my-tooltip.css`, `app.css`, and `vite.config.ts`):
 
 - No `contain`, `transform`, or `filter` on `.MyTooltipContent`. They turn off `anchor()` for the arrow (see the limit under Styling).
@@ -579,3 +581,17 @@ Four menus render through a React portal, out of a trigger ancestor that would b
 ## Reference submodules
 
 See [references/README.md](references/README.md).
+
+## License
+
+[MIT](LICENSE).
+
+### Third-party code
+
+Some code is copied or adapted. Keep the notices in these files, and keep the `licenses/` folder in every copy of this package.
+
+| Files                                                                                                                                                                   | From                                                                                    | License                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------- |
+| `src/layer/arrow-style.ts` (the arrow path)                                                                                                                             | Blueprint, Copyright 2017 Palantir Technologies, Inc., changed by Diego Haz for Ariakit | [Apache 2.0](licenses/apache-2.0.txt) |
+| `src/layer/arrow.tsx`, `src/svelte/layer/arrow.svelte`, the ring code in `src/layer/arrow-style.ts`, the X icon in `src/popover/`, the rule in `src/layer/typeahead.ts` | Ariakit                                                                                 | [MIT](licenses/ariakit.txt)           |
+| `src/menu/menu-grace.ts`                                                                                                                                                | Radix Primitives, Copyright (c) 2022 WorkOS                                             | MIT, full text in the file            |

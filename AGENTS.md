@@ -1,6 +1,6 @@
-# native-popovers
+# html-blazing-popovers
 
-Read [README.md](README.md) and [.agents/skills/native-popovers/SKILL.md](.agents/skills/native-popovers/SKILL.md) before changing the tooltip, the popover, the menu, the hovercard, the select, or the combobox.
+Read [README.md](README.md) and [.agents/skills/html-blazing-popovers/SKILL.md](.agents/skills/html-blazing-popovers/SKILL.md) before changing the tooltip, the popover, the menu, the hovercard, the select, or the combobox.
 
 ## Rules
 

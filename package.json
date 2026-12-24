@@ -1,7 +1,8 @@
 {
-	"name": "native-popovers",
+	"name": "html-blazing-popovers",
 	"private": true,
 	"version": "0.0.0",
+	"license": "MIT",
 	"type": "module",
 	"sideEffects": [
 		"**/*.css"
