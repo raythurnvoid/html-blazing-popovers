@@ -86,7 +86,15 @@ it, so opening it does no JavaScript layout work. A submenu stays a DOM child of
 		style:--np-Slide-padding="{overflowPadding}px"
 	>
 		{#if modal && !menu.isSubmenu}
-			<div class="np-Backdrop" aria-hidden="true" onpointerdown={() => menu.request(false, "outside")}></div>
+			<div
+				class="np-Backdrop"
+				aria-hidden="true"
+				onmousedown={(event) => {
+					// The press must not take the focus away again.
+					event.preventDefault();
+					menu.request(false, "toggle");
+				}}
+			></div>
 		{/if}
 		<!-- ARIA has no value for both directions. -->
 		<!-- tabindex: focus stays on the menu, and the active item is only marked (virtual focus, like Ariakit),

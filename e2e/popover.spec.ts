@@ -440,7 +440,7 @@ test("modal: Tab goes around inside the popover, also from the text and from the
 	await expect(content).toBeVisible();
 });
 
-test("modal: a press outside closes it, presses nothing under it, and leaves focus on the page", async ({ page }) => {
+test("modal: a press outside closes it, presses nothing under it, and moves focus back", async ({ page }) => {
 	await openStory(page, "modal");
 	const outside = await box(button(page, "Outside"));
 	const at = { x: outside.x + outside.width / 2, y: outside.y + outside.height / 2 };
@@ -449,7 +449,7 @@ test("modal: a press outside closes it, presses nothing under it, and leaves foc
 	await page.mouse.click(at.x, at.y);
 	await expect(dialog(page, "Event")).toBeHidden();
 	await expect(page.getByTestId("presses")).toHaveText("0");
-	await expect(button(page, "Event")).not.toBeFocused();
+	await expect(button(page, "Event")).toBeFocused();
 
 	await page.mouse.click(at.x, at.y);
 	await expect(page.getByTestId("presses")).toHaveText("1");

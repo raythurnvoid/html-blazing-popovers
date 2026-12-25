@@ -70,8 +70,8 @@ export type MenuProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
 	slide?: boolean;
 	/**
 	 * Keep the user in the menu while it is open. A transparent backdrop takes the press outside that closes
-	 * it. Tab closes it and moves focus back. The page does not become inert. It is read when the menu opens.
-	 * A submenu ignores it.
+	 * it. Tab closes it too, and both move focus back. The page does not become inert. It is read when the
+	 * menu opens. A submenu ignores it.
 	 * @default false
 	 */
 	modal?: boolean;

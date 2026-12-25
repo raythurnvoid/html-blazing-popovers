@@ -81,7 +81,15 @@ positioning places it, so opening it does no JavaScript layout work.
 		style:--np-Slide-padding="{overflowPadding}px"
 	>
 		{#if modal}
-			<div class="np-Backdrop" aria-hidden="true" onpointerdown={() => popover.request(false, "outside")}></div>
+			<div
+				class="np-Backdrop"
+				aria-hidden="true"
+				onmousedown={(event) => {
+					// The press must not take the focus away again.
+					event.preventDefault();
+					popover.request(false, "toggle");
+				}}
+			></div>
 			{@render guard("last")}
 		{/if}
 		<!-- tabindex: the content takes focus when it has nothing focusable inside, like an Ariakit dialog. -->

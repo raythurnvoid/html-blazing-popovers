@@ -1703,7 +1703,7 @@ test("modal: Tab closes the menu, and focus goes back", async ({ page }) => {
 	}
 });
 
-test("modal: a press outside only closes the menu; a right click opens the menu of what is under it", async ({
+test("modal: a press outside closes the menu and moves focus back; a right click opens the menu of what is under it", async ({
 	page,
 }) => {
 	await openModal(page);
@@ -1712,7 +1712,7 @@ test("modal: a press outside only closes the menu; a right click opens the menu 
 	const at = { x: (await box(button(page, "Second"))).x + 4, y: second.y };
 	await page.mouse.click(at.x, at.y);
 	await expect(menu(page, "Colors")).toBeHidden();
-	await expect(button(page, "First")).not.toBeFocused();
+	await expect(button(page, "First")).toBeFocused();
 	expect(await log(page)).toBe("menu First");
 
 	await button(page, "First").click({ button: "right" });

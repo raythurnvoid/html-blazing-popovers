@@ -257,8 +257,8 @@ export type MenuProps = ComponentPropsWithRef<"div"> & {
 	slide?: boolean;
 	/**
 	 * Keep the user in the menu while it is open. A transparent backdrop takes the press outside that closes
-	 * it. Tab closes it and moves focus back. The page does not become inert. It is read when the menu opens.
-	 * A submenu ignores it.
+	 * it. Tab closes it too, and both move focus back. The page does not become inert. It is read when the
+	 * menu opens. A submenu ignores it.
 	 * @default false
 	 */
 	modal?: boolean;
@@ -406,7 +406,11 @@ export const Menu = memo(function Menu(props: MenuProps) {
 				<div
 					className={"np-Backdrop" satisfies Menu_ClassNames}
 					aria-hidden="true"
-					onPointerDown={() => menu.request(false, "outside")}
+					onMouseDown={(event) => {
+						// The press must not take the focus away again.
+						event.preventDefault();
+						menu.request(false, "toggle");
+					}}
 				/>
 			)}
 			<div

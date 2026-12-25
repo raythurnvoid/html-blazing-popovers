@@ -52,8 +52,8 @@ export type PopoverProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
 	slide?: boolean;
 	/**
 	 * Keep the user in the popover while it is open. Tab goes around inside it, a transparent backdrop
-	 * takes the press outside that closes it, and it gets `aria-modal`. Focus that a script moves outside
-	 * does not close it. The page does not become inert. It is read when the popover opens.
+	 * takes the press outside that closes it, and focus goes back. It gets `aria-modal`. Focus that a script
+	 * moves outside does not close it. The page does not become inert. It is read when the popover opens.
 	 * @default false
 	 */
 	modal?: boolean;

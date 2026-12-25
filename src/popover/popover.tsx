@@ -195,8 +195,8 @@ export type PopoverProps = ComponentPropsWithRef<"div"> & {
 	slide?: boolean;
 	/**
 	 * Keep the user in the popover while it is open. Tab goes around inside it, a transparent backdrop
-	 * takes the press outside that closes it, and it gets `aria-modal`. Focus that a script moves outside
-	 * does not close it. The page does not become inert. It is read when the popover opens.
+	 * takes the press outside that closes it, and focus goes back. It gets `aria-modal`. Focus that a script
+	 * moves outside does not close it. The page does not become inert. It is read when the popover opens.
 	 * @default false
 	 */
 	modal?: boolean;
@@ -306,7 +306,11 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 				<div
 					className={"np-Backdrop" satisfies Popover_ClassNames}
 					aria-hidden="true"
-					onPointerDown={() => popover.request(false, "outside")}
+					onMouseDown={(event) => {
+						// The press must not take the focus away again.
+						event.preventDefault();
+						popover.request(false, "toggle");
+					}}
 				/>
 			)}
 			{modal && (

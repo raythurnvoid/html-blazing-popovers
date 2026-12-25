@@ -278,7 +278,7 @@ Defaults follow Ariakit: `placement` is `bottom`, `gutter` is `0`, `overflowPadd
 Four options are off by default:
 
 - `slide` is for `-start` and `-end` placements. A popover that is too long for the space to the viewport edge then moves along its trigger just as far as it needs, instead of flipping to the other alignment. When neither side of the trigger has room, it covers the trigger. Give the content a `max-width` and a `max-height` that fit the viewport.
-- `modal` keeps the user in the popover. Tab goes around inside it. A transparent `np-Backdrop` takes the press outside, so that press closes the popover and does not reach what is under it. Only an element that holds the popover in its DOM still gets the click. The content gets `aria-modal`. The page does not become `inert`, and focus that a script moves outside does not close the popover.
+- `modal` keeps the user in the popover. Tab goes around inside it. A transparent `np-Backdrop` takes the press outside, so that press closes the popover, moves focus back, and does not reach what is under it. Only an element that holds the popover in its DOM still gets the click. The content gets `aria-modal`. The page does not become `inert`, and focus that a script moves outside does not close the popover.
 - `hideOnEscape` can be `false`, or a function that is asked on each press. A function can close a step inside the popover first and return `false`. Inside a native `<dialog>` it then also calls `event.preventDefault()`, or the dialog closes too.
 - `getAnchorRect` returns a place in the viewport (`x`, `y`, `width`, `height`), and the popover shows beside it. It then needs no `PopoverDisclosure`, and focus goes back to the element that had it before.
 
@@ -341,7 +341,7 @@ Defaults follow Ariakit: `placement` is `bottom-start`, or `right-start` for a s
 Some options are for special menus:
 
 - `slide` and `getAnchorRect` work like the ones of the [popover](#popover).
-- `modal` puts a transparent `np-Backdrop` under the menu, so a press outside closes the menu and does not reach what is under it. Tab closes the menu too, and focus goes back. A submenu ignores it.
+- `modal` puts a transparent `np-Backdrop` under the menu, so a press outside closes the menu and does not reach what is under it. Tab closes the menu too. Both move focus back. A submenu ignores it.
 - `orientation="both"` is for items in rows, such as color swatches. Left and Right then also move to the previous and the next item.
 - `virtualFocus={false}` gives DOM focus to the active item, for example for items with their own tooltip. Each submenu has its own value.
 - An item with `data-autofocus="true"` is the active one when the menu opens.
