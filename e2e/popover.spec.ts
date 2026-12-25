@@ -407,6 +407,20 @@ test("a controlled parent can refuse a close, and setOpen still hears it", async
 	expect(await page.locator(".np-PopoverPositioner").evaluate((node) => node.matches(":popover-open"))).toBe(true);
 });
 
+test("after a press outside that the parent refused, a close from inside moves focus back to the trigger", async ({
+	page,
+}) => {
+	await openStory(page, "controlled");
+	await page.getByRole("checkbox", { name: "Refuse close" }).check();
+	await button(page, "Jobs").click();
+	await page.mouse.click(5, 500);
+	await expect(page.getByTestId("requests")).toHaveText("open,closed");
+	await button(page, "Done").focus();
+	await page.keyboard.press("Enter");
+	await expect(dialog(page, "Jobs")).toHaveCount(0);
+	await expect(button(page, "Jobs")).toBeFocused();
+});
+
 test("a close applied by the parent moves focus back to the trigger", async ({ page }) => {
 	await openStory(page, "controlled");
 	await button(page, "Jobs").click();

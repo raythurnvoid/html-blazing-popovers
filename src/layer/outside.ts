@@ -14,6 +14,11 @@ type Outside = {
 	 * outside, and the focused element keeps it.
 	 */
 	close: (reason: "outside" | "toggle" | "focus") => void;
+	/**
+	 * Focus moved into the layer. A parent can refuse to close it, and the reason of that press must not count
+	 * for a later close.
+	 */
+	focused?: () => void;
 };
 
 // The open layers that keep a press on the backdrop around them for themselves.
@@ -59,8 +64,9 @@ export function outside_add(doc: Document, outside: Outside, positioner?: HTMLEl
 	};
 	const onFocusIn = (event: Event) => {
 		// Some browsers send focusin to the document itself when the window gets focus. Ignore it, like Ariakit.
-		if (event.target === doc || outside.covered() || outside.inside(event.target)) return;
-		outside.close("focus");
+		if (event.target === doc || outside.covered()) return;
+		if (outside.inside(event.target)) outside.focused?.();
+		else outside.close("focus");
 	};
 	doc.addEventListener("pointerdown", onPointerDown, true);
 	doc.addEventListener("click", onClick, true);

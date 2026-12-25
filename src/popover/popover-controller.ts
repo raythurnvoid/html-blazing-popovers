@@ -152,6 +152,7 @@ export function createPopover(initial: PopoverOptions) {
 							covered,
 							// Focus that moved outside stays there, so it is not an "outside" close for focus restore.
 							close: (reason) => request(false, reason === "focus" ? null : reason),
+							focused: () => (closeReason = null),
 						},
 						shownPositioner,
 					);
