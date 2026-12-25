@@ -88,6 +88,12 @@ export type ComboboxPopoverProps = Omit<HTMLAttributes<HTMLDivElement>, "childre
 	 * @default false
 	 */
 	unmountOnHide?: boolean;
+	/**
+	 * Clear the active option when the pointer leaves the list. With `false` it stays active, so Enter still
+	 * picks it. Ariakit has this prop on the item.
+	 * @default true
+	 */
+	blurOnHoverEnd?: boolean;
 };
 
 export type ComboboxListProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & { children?: Snippet };

@@ -87,7 +87,7 @@
 			compositeElementInFocusOrder={false}
 		>
 			<Combobox class="story-input" aria-label="Guests" autoSelect={!text.endsWith(".com")} />
-			<ComboboxPopover class="story-Combobox" gutter={4} aria-label="People">
+			<ComboboxPopover class="story-Combobox" gutter={4} blurOnHoverEnd={false} aria-label="People">
 				{#each found as person (person)}
 					<ComboboxItem value={person} class="story-option" data-autofocus={person === "ben@example.com" || undefined}>
 						{person}

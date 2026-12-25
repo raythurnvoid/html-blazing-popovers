@@ -315,6 +315,12 @@ export type ComboboxPopoverProps = ComponentPropsWithRef<"div"> & {
 	 * @default false
 	 */
 	unmountOnHide?: boolean;
+	/**
+	 * Clear the active option when the pointer leaves the list. With `false` it stays active, so Enter still
+	 * picks it. Ariakit has this prop on the item.
+	 * @default true
+	 */
+	blurOnHoverEnd?: boolean;
 };
 
 /**
@@ -337,6 +343,7 @@ export const ComboboxPopover = memo(function ComboboxPopover(props: ComboboxPopo
 		sameWidth = false,
 		overflowPadding = 8,
 		unmountOnHide = false,
+		blurOnHoverEnd = true,
 		onPointerMove,
 		onPointerLeave,
 		onMouseDown,
@@ -375,7 +382,7 @@ export const ComboboxPopover = memo(function ComboboxPopover(props: ComboboxPopo
 
 	const handlePointerLeave = (event: PointerEvent<HTMLDivElement>) => {
 		onPointerLeave?.(event);
-		combobox.handlePointerLeave(event.nativeEvent);
+		if (blurOnHoverEnd) combobox.handlePointerLeave(event.nativeEvent);
 	};
 
 	const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {

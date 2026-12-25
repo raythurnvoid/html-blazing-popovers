@@ -29,6 +29,7 @@ input when the page scrolls.
 		sameWidth = false,
 		overflowPadding = 8,
 		unmountOnHide = false,
+		blurOnHoverEnd = true,
 		onpointermove,
 		onpointerleave,
 		onmousedown,
@@ -85,7 +86,7 @@ input when the page scrolls.
 			}}
 			onpointerleave={(event) => {
 				onpointerleave?.(event);
-				combobox.handlePointerLeave(event);
+				if (blurOnHoverEnd) combobox.handlePointerLeave(event);
 			}}
 			onmousedown={(event) => {
 				onmousedown?.(event);

@@ -144,6 +144,27 @@ test("autoSelect follows the text, also when the parent opens the list later", a
 	await expect.poll(() => active(page)).toBe("ben@example.com");
 });
 
+test("blurOnHoverEnd={false}: an option stays active when the pointer leaves, or the list gets shorter under it", async ({
+	page,
+}) => {
+	await openStory(page, "suggestions");
+	const guests = input(page, "Guests");
+	await guests.pressSequentially("e");
+	await expect.poll(() => active(page)).toBe("ann@example.com");
+	const eve = await center(option(page, "eve@example.com"));
+	await page.mouse.move(eve.x, eve.y);
+	expect(await active(page)).toBe("eve@example.com");
+	await page.mouse.move(2, 2);
+	expect(await active(page)).toBe("eve@example.com");
+	// The pointer rests on the last row, and the text leaves only one row.
+	await page.mouse.move(eve.x, eve.y);
+	await guests.fill("ben");
+	await expect(page.getByRole("option")).toHaveCount(1);
+	// Two frames later the browser has seen that the pointer is outside.
+	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+	expect(await active(page)).toBe("ben@example.com");
+});
+
 test("an option with data-autofocus is active when the list opens without typing", async ({ page }) => {
 	await openStory(page, "suggestions");
 	await input(page, "Guests").pressSequentially("e");

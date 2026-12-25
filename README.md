@@ -517,13 +517,13 @@ The names match the Ariakit pieces that `MyCombobox` used:
 - `ComboboxProvider` — `value`, `defaultValue`, `setValue`, `open`, `setOpen`, `placement`, `compositeElementInFocusOrder`, `children`. `value` is the input text.
 - `ComboboxLabel` — label props. It points at the input with `for`.
 - `Combobox` — input props plus `showOnChange`, `showOnClick`, `showOnKeyPress`, and `autoSelect`.
-- `ComboboxPopover` — `children`, `gutter`, `sameWidth`, `overflowPadding`, `unmountOnHide`, `portal`, `portalElement`, and any div props for the content.
+- `ComboboxPopover` — `children`, `gutter`, `sameWidth`, `overflowPadding`, `unmountOnHide`, `blurOnHoverEnd`, `portal`, `portalElement`, and any div props for the content.
 - `ComboboxList` — div props. The `role="listbox"` inside a popover that holds other content too, or an inline list with no popover.
 - `ComboboxItem` — `value`, `render`, `children`, `disabled`, `setValueOnClick`, `hideOnClick`, and any HTML props.
 - `ComboboxGroup` and `ComboboxGroupLabel` — div props.
 - `ComboboxCancel` — `render`, `children`, and any HTML props. It clears the input.
 
-Defaults follow Ariakit: `placement` is `bottom-start`, `gutter` is `0`, `overflowPadding` is `8`, `sameWidth` is `false`, and `unmountOnHide` is `false`. `showOnChange`, `showOnClick`, `showOnKeyPress`, and `compositeElementInFocusOrder` are `true`, and `autoSelect` is `false`. `setValueOnClick` is `true`, and `hideOnClick` is `true` when the option has a `value`. `ComboboxCancel` is out of the Tab order and has the label "Clear input".
+Defaults follow Ariakit: `placement` is `bottom-start`, `gutter` is `0`, `overflowPadding` is `8`, `sameWidth` is `false`, and `unmountOnHide` is `false`. `showOnChange`, `showOnClick`, `showOnKeyPress`, `blurOnHoverEnd`, and `compositeElementInFocusOrder` are `true`, and `autoSelect` is `false`. `setValueOnClick` is `true`, and `hideOnClick` is `true` when the option has a `value`. `ComboboxCancel` is out of the Tab order and has the label "Clear input".
 
 `ComboboxPopover` renders `np-ComboboxPositioner` and `np-Combobox`, like the select. DOM focus always stays in the input, which holds `aria-activedescendant`. Only `ComboboxPopover` subscribes to the controller. The controller writes the input's `aria-expanded`, `aria-haspopup`, and `aria-controls`. When the popover has a separate `ComboboxList`, the popover content is a `role="dialog"`, and the input points at it with `aria-haspopup="dialog"`, like Ariakit. When the popover is the list itself, the input points at the listbox.
 
@@ -534,17 +534,18 @@ Ariakit is the behavior reference. These are checked in `e2e/combobox.spec.ts`:
 - Typing opens the list (`showOnChange`). A press on the input opens it (`showOnClick`). ArrowDown or ArrowUp on the closed input opens it (`showOnKeyPress`).
 - Arrow keys move the active option and loop through the input: past the last option, no option is active. With `compositeElementInFocusOrder={false}` the first option comes right after the last one. Hover moves the active option too. The active option scrolls into view, also inside a scrolling container.
 - With `autoSelect`, each text change makes the first option active, after the caller filters, also when a controlled parent opens the list later. The caller can turn it on or off for each text. A navigation key turns it off until the next change.
-- When the list opens without typing, the option with `data-autofocus="true"` is active and in view, like in the menu. Without one, no option is active.
+- When the list opens without typing, the option with `data-autofocus="true"` is active and in view, like in the menu. Without one, no option is active. A controlled parent that opens the list after a text change with `autoSelect` off gets this option too, so leave the attribute out for such a text.
 - Enter picks the active option: it writes the option's `value` into the input and closes the list. Enter while the list is open never submits a form.
 - Escape closes the list and keeps the text. When focus was on a control inside the popup, like a `<details>` summary, it goes back to the input. `ComboboxCancel` clears the text, keeps the list open, and keeps focus in the input.
 - A hover turns `autoSelect` off, like a navigation key, so a later list change does not move the active option back to the first one. The select does the same.
+- When the pointer leaves the list, no option is active. This also happens when the list gets shorter under a still pointer. With `blurOnHoverEnd={false}` the option stays active.
 - An outside click, right click, or focus move outside closes the list. A press inside the list keeps focus in the input. An element whose `aria-controls` names the input or the list counts as inside.
 - Inside a modal dialog, the first Escape closes the list and the second closes the dialog.
 - A controlled parent can refuse a change. `setValue` and `setOpen` still run. StrictMode typing works.
 
 ### Differences from Ariakit
 
-- No `focusOnHover` prop: hover always moves the active option, and DOM focus stays in the input.
+- No `focusOnHover` prop: hover always moves the active option, and DOM focus stays in the input. `blurOnHoverEnd` is on the popover, not on the item.
 - No inline autocomplete (`autoComplete="inline"` or `"both"`).
 - No `store`, `resetValueOnHide`, or `setValueOnChange`.
 - The list keeps its DOM parent, like the select.

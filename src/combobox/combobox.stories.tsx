@@ -155,7 +155,7 @@ export const Suggestions: Story = {
 				>
 					{/* A whole address is not a search, so Enter then takes the typed text. */}
 					<Combobox className="story-input" aria-label="Guests" autoSelect={!text.endsWith(".com")} />
-					<ComboboxPopover className="story-Combobox" gutter={4} aria-label="People">
+					<ComboboxPopover className="story-Combobox" gutter={4} blurOnHoverEnd={false} aria-label="People">
 						{found.map((person) => (
 							<ComboboxItem
 								key={person}
