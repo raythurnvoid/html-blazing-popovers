@@ -460,8 +460,10 @@ test("modal: a press outside closes it, presses nothing under it, and moves focu
 for (const [name, role] of [
 	["Color", "menu"],
 	["Guests", "dialog"],
+	// In the page only while it is open.
+	["Time", "dialog"],
 ] as const) {
-	test(`modal: a press outside closes the ${role} inside it first, and focus goes back`, async ({ page }) => {
+	test(`modal: a press outside closes the ${role} "${name}" inside it first, and focus goes back`, async ({ page }) => {
 		await openStory(page, "modal-layers");
 		await button(page, "Event").click();
 		await expect(dialog(page, "Note")).toBeVisible();
@@ -479,6 +481,14 @@ for (const [name, role] of [
 		await expect(button(page, "Event")).toBeFocused();
 	});
 }
+
+test("modal set after it opened: a press outside closes it", async ({ page }) => {
+	await openStory(page, "modal-later");
+	await button(page, "Event").click();
+	await expect(dialog(page, "Event")).toHaveAttribute("aria-modal", "true");
+	await page.mouse.click(5, 300);
+	await expect(dialog(page, "Event")).toBeHidden();
+});
 
 test("modal: a native dialog opened from inside is above it, and Escape closes one at a time", async ({ page }) => {
 	await openStory(page, "modal");

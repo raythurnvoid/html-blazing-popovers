@@ -421,9 +421,7 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 			return;
 		}
 
-		if (closeReason === "blur" || closeReason === "focus") return;
-		// A press on the backdrop of a popover around the menu leaves focus inside. Then it goes back.
-		if (closeReason === "outside" && !focusInside) return;
+		if (closeReason === "outside" || closeReason === "blur" || closeReason === "focus") return;
 		// Ariakit's rule: focus that already moved to another element outside the menu stays there.
 		const active = doc.activeElement;
 		if (active && !focusInside && focus_is_focusable(active)) return;

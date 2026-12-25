@@ -476,6 +476,11 @@ third level. -->
 		</MenuProvider>
 		<button type="button">After</button>
 	</div>
+{:else if story === "only-while-open"}
+	<MenuProvider {open} setOpen={(next) => (open = next)}>
+		<MenuButton>File</MenuButton>
+		{#if open}<Menu class="story-Menu">{@render plain("Rename")}</Menu>{/if}
+	</MenuProvider>
 {:else if story === "item-opens-dialog"}
 	<div class="story-row">
 		<Drop label="File">{@render plain("Rename…", () => (dialogOpen = true))}</Drop>

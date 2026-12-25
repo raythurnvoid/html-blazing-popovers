@@ -151,7 +151,7 @@ export function createPopover(initial: PopoverOptions) {
 							inside,
 							covered,
 							// Focus that moved outside stays there, so it is not an "outside" close for focus restore.
-							close: (reason) => request(false, reason === "outside" ? "outside" : null),
+							close: (reason) => request(false, reason === "focus" ? null : reason),
 						},
 						shownPositioner,
 					);
@@ -192,16 +192,14 @@ export function createPopover(initial: PopoverOptions) {
 
 	/**
 	 * Ariakit's focus restore: go back to the disclosure, or without one to the element that had focus
-	 * before. Not when focus already sits on another element outside the popover, or when an outside click or
-	 * right click closed it. A press on the backdrop of a popover around it leaves focus inside, so then it does.
+	 * before. Not when an outside click or right click closed the popover, or when focus already sits on
+	 * another element outside it.
 	 */
 	function restoreFocus() {
 		const target = disclosure ?? (focusedBefore as HTMLElement | null);
-		if (!target) return;
+		if (!target || closeReason === "outside") return;
 		const active = target.ownerDocument.activeElement;
-		const focusInside = !!positioner?.contains(active);
-		if (closeReason === "outside" && !focusInside) return;
-		if (active && !focusInside && focus_is_focusable(active)) return;
+		if (active && !positioner?.contains(active) && focus_is_focusable(active)) return;
 		target.focus({ preventScroll: true });
 	}
 
@@ -305,7 +303,7 @@ export function createPopover(initial: PopoverOptions) {
 		},
 		/**
 		 * A press on the backdrop closes the popover. While a list, a menu or a popover inside it is open, the
-		 * press closes only that one.
+		 * press closes only what is inside.
 		 */
 		handleBackdropMouseDown(event: { preventDefault: () => void }) {
 			// The press must not take the focus away again.

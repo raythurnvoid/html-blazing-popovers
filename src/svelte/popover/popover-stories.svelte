@@ -25,6 +25,7 @@
 	let off = $state(false);
 	let presses = $state(0);
 	let used = $state(false);
+	let timeOpen = $state(false);
 	let rect = $state<{ x: number; y: number; width: number; height: number } | null>(null);
 	let asking = $state(false);
 </script>
@@ -203,6 +204,12 @@
 			<button type="button" onclick={() => dialog!.close()}>Cancel</button>
 		</dialog>
 	</div>
+{:else if story === "modal-later"}
+	<PopoverProvider setOpen={(next) => (open = next)}>
+		<PopoverDisclosure>Event</PopoverDisclosure>
+		<!-- Not modal yet in the moment it opens. -->
+		<Popover class="story-Popover" gutter={4} modal={open} aria-label="Event">Details</Popover>
+	</PopoverProvider>
 {:else if story === "modal-layers"}
 	<div class="story-row">
 		<PopoverProvider setOpen={(next) => (open = next)}>
@@ -213,6 +220,12 @@
 					<Menu gutter={4}><MenuItem>Red</MenuItem></Menu>
 				</MenuProvider>
 				<Pop label="Guests"><button type="button">Add</button></Pop>
+				<PopoverProvider open={timeOpen} setOpen={(next) => (timeOpen = next)}>
+					<PopoverDisclosure>Time</PopoverDisclosure>
+					{#if timeOpen}
+						<Popover class="story-Popover" gutter={4} aria-label="Time"><button type="button">Now</button></Popover>
+					{/if}
+				</PopoverProvider>
 			</Popover>
 		</PopoverProvider>
 		<!-- Opens later, somewhere else on the page, and does not listen to a close. -->

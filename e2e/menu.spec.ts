@@ -1624,6 +1624,23 @@ test("every placement opens on its side and aligns like its name", async ({ page
 });
 // #endregion placement
 
+test("a menu that is in the page only while it is open: Escape gives the focus back, a press on the page does not", async ({
+	page,
+}) => {
+	await openStory(page, "only-while-open");
+	const file = page.getByRole("button", { name: "File" });
+	for (const close of ["Escape", "press"]) {
+		await file.focus();
+		await page.keyboard.press("Enter");
+		await expect(page.getByRole("menu")).toBeFocused();
+		if (close === "Escape") await page.keyboard.press("Escape");
+		else await page.mouse.click(5, 300);
+		await expect(page.getByRole("menu")).toHaveCount(0);
+		if (close === "Escape") await expect(file).toBeFocused();
+		else await expect(page.locator("body")).toBeFocused();
+	}
+});
+
 // #region modal
 function radio(page: Page, name: string) {
 	return page.getByRole("menuitemradio", { name, exact: true });

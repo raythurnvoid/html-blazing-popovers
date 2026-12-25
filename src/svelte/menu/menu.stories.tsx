@@ -30,6 +30,7 @@ export const RemovedSubmenu: Story = {};
 export const ContextMenu: Story = { parameters: { layout: "fullscreen" } };
 export const Modal: Story = { parameters: { layout: "fullscreen" } };
 export const Placements: Story = {};
+export const OnlyWhileOpen: Story = {};
 export const TooltipOnItem: Story = {};
 export const ItemOpensDialog: Story = {};
 export const InDialog: Story = {};

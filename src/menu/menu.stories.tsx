@@ -780,6 +780,23 @@ export const AriakitParity: Story = {
 // #endregion placement
 
 // #region layers
+export const OnlyWhileOpen: Story = {
+	render: function Render() {
+		const [open, setOpen] = useState(false);
+
+		return (
+			<MenuProvider open={open} setOpen={setOpen}>
+				<MenuButton>File</MenuButton>
+				{open && (
+					<Menu className="story-Menu">
+						<MenuItem className="story-MenuItem">Rename</MenuItem>
+					</Menu>
+				)}
+			</MenuProvider>
+		);
+	},
+};
+
 export const TooltipOnItem: Story = {
 	render: () => (
 		<div className="story-row">

@@ -9,9 +9,11 @@ type Outside = {
 	covered: () => boolean;
 	/**
 	 * Close the layer. `"outside"` is a click or a right click outside, so focus must not go back to
-	 * the anchor. `"focus"` means focus moved outside, and the focused element keeps it.
+	 * the anchor. `"toggle"` is one that left focus in the layer, because something kept it there, such as the
+	 * backdrop of a popover around the layer. Then focus goes back to the anchor. `"focus"` means focus moved
+	 * outside, and the focused element keeps it.
 	 */
-	close: (reason: "outside" | "focus") => void;
+	close: (reason: "outside" | "toggle" | "focus") => void;
 };
 
 // The open layers that keep a press on the backdrop around them for themselves.
@@ -39,6 +41,7 @@ export function outside_controls(target: EventTarget | null, ids: Array<string |
  */
 export function outside_add(doc: Document, outside: Outside, positioner?: HTMLElement) {
 	if (positioner) open_positioners.add(positioner);
+	const press = () => outside.close(positioner?.contains(doc.activeElement) ? "toggle" : "outside");
 
 	let pressedOutside: boolean | null = null;
 	const onPointerDown = (event: Event) => {
@@ -48,11 +51,11 @@ export function outside_add(doc: Document, outside: Outside, positioner?: HTMLEl
 		const pressed = pressedOutside;
 		pressedOutside = null;
 		if (!pressed || outside.covered() || outside.inside(event.target)) return;
-		outside.close("outside");
+		press();
 	};
 	const onContextMenu = (event: Event) => {
 		if (outside.covered() || outside.inside(event.target)) return;
-		outside.close("outside");
+		press();
 	};
 	const onFocusIn = (event: Event) => {
 		// Some browsers send focusin to the document itself when the window gets focus. Ignore it, like Ariakit.
@@ -77,5 +80,5 @@ export function outside_add(doc: Document, outside: Outside, positioner?: HTMLEl
  * Whether a layer inside `positioner` is open, such as the list of a select, that takes a press on the backdrop.
  */
 export function outside_has_inner(positioner: HTMLElement) {
-	return [...open_positioners].some((inner) => positioner.contains(inner));
+	return [...open_positioners].some((inner) => inner !== positioner && positioner.contains(inner));
 }

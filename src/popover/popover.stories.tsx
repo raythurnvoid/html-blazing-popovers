@@ -446,9 +446,26 @@ export const Modal: Story = {
 	},
 };
 
+export const ModalLater: Story = {
+	render: function Render() {
+		const [open, setOpen] = useState(false);
+
+		return (
+			<PopoverProvider setOpen={setOpen}>
+				<PopoverDisclosure>Event</PopoverDisclosure>
+				{/* Not modal yet in the moment it opens. */}
+				<Popover className="story-Popover" gutter={4} modal={open} aria-label="Event">
+					Details
+				</Popover>
+			</PopoverProvider>
+		);
+	},
+};
+
 export const ModalLayers: Story = {
 	render: function Render() {
 		const [open, setOpen] = useState(false);
+		const [timeOpen, setTimeOpen] = useState(false);
 
 		return (
 			<div className="story-row">
@@ -464,6 +481,14 @@ export const ModalLayers: Story = {
 						<Pop label="Guests">
 							<button type="button">Add</button>
 						</Pop>
+						<PopoverProvider open={timeOpen} setOpen={setTimeOpen}>
+							<PopoverDisclosure>Time</PopoverDisclosure>
+							{timeOpen && (
+								<Popover className="story-Popover" gutter={4} aria-label="Time">
+									<button type="button">Now</button>
+								</Popover>
+							)}
+						</PopoverProvider>
 					</Popover>
 				</PopoverProvider>
 				{/* Opens later, somewhere else on the page, and does not listen to a close. */}
