@@ -348,6 +348,16 @@ test("a tooltip inside closes first on Escape, then the card", async ({ page }) 
 	await expect(card(page, "Ada card")).toHaveCount(0);
 });
 
+test("inside a modal popover, a press outside closes the popover too", async ({ page }) => {
+	await openStory(page, "in-modal-popover");
+	await button(page, "Guests").click();
+	await anchor(page, "Ada").hover();
+	await expect(card(page, "Ada card")).toBeVisible();
+	await page.mouse.click(600, 500);
+	await expect(page.getByRole("dialog", { name: "Guests" })).toBeHidden();
+	await expect(button(page, "Guests")).toBeFocused();
+});
+
 for (const story of ["in-dialog", "in-ariakit-dialog"]) {
 	test(`inside a modal dialog (${story}), Escape closes the card first and the dialog stays`, async ({ page }) => {
 		await openStory(page, story);

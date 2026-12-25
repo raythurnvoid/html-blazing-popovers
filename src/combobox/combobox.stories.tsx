@@ -138,9 +138,9 @@ export const Suggestions: Story = {
 		const [people, setPeople] = useState<string[]>([]);
 		const found = people.filter((person) => person.includes(text));
 
-		// The people load after the first key, so the list opens later than the text changes.
+		// The people load after the first key, so the list opens later than the text changes. No digits.
 		const handleText = (value: string) => {
-			setText(value);
+			setText(value.replace(/\d/g, ""));
 			if (people.length === 0) setTimeout(() => setPeople(PEOPLE), 50);
 		};
 

@@ -287,8 +287,10 @@ test("a multi-value select marks every chosen option and stays open on a click",
 	await expect(page.getByTestId("value")).toHaveText("Red,Green");
 	await expect(option(page, "Red")).toHaveAttribute("aria-selected", "true");
 	await expect(option(page, "Green")).toHaveAttribute("aria-selected", "true");
+	expect(await active(page)).toBe("Green");
 	await option(page, "Red").click();
 	await expect(page.getByTestId("value")).toHaveText("Green");
+	await expect(option(page, "Red")).toHaveAttribute("aria-selected", "false");
 });
 
 test("autoFocusOnShow={false} keeps focus on the trigger, and one ArrowDown moves into the list", async ({ page }) => {
@@ -638,6 +640,14 @@ test("anchorRect opens the list next to a virtual rectangle", async ({ page }) =
 	await page.keyboard.press("Escape");
 	await expect(dialog).toHaveCount(0);
 	expect(await picks(page)).toBe("");
+});
+
+test("a text that the parent refuses leaves the search input", async ({ page }) => {
+	await openStory(page, "anchor-rect");
+	const search = page.getByRole("combobox", { name: "Search files" });
+	await expect(search).toBeFocused();
+	await page.keyboard.type("a1");
+	await expect(search).toHaveValue("a");
 });
 
 test("a select with no trigger gives focus back to what had it before it opened", async ({ page }) => {

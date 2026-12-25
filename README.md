@@ -272,7 +272,7 @@ What differs from React:
 - `preventDefault()` stops the library's own handler only in a handler on the component itself, not on the element in the snippet. For the tooltip, it does nothing in `onpointerenter`, `onpointerleave`, `onfocus`, and `onblur`, because the browser cannot cancel these events. Use `showOnHover` and `showOnFocus` there.
 - There is no `ref` prop. Use `{@attach ...}` on the component.
 - A popover or a menu that leaves the page while it is open, as in the `{#if}` above, gives focus back like a close. In React, keep the provider in the page and pass `open`, because StrictMode and Fast Refresh also run the cleanup of a component that stays.
-- A select or a combobox that leaves the page gives focus back only when a close was asked just before, like in React.
+- A select that leaves the page gives focus back only when a close was asked just before, like in React. A combobox cannot: its input leaves too.
 - `SelectSearch` and `Combobox` have `oninput`, not `onChange`.
 - `SelectItem.useActive(() => value)` gets a function and returns one. Call it while the row's component starts, and call the result in the template.
 - There is no `portal` prop. React only accepts it for old call sites.
@@ -295,7 +295,7 @@ Defaults follow Ariakit: `placement` is `bottom`, `gutter` is `0`, `overflowPadd
 Four options are off by default:
 
 - `slide` is for `-start` and `-end` placements. A popover that is too long for the space to the viewport edge then moves along its trigger just as far as it needs, instead of flipping to the other alignment. When neither side of the trigger has room, it covers the trigger. Give the content a `max-width` and a `max-height` that fit the viewport.
-- `modal` keeps the user in the popover. Tab goes around inside it. A transparent `np-Backdrop` takes the press outside, so that press closes the popover, moves focus back, and does not reach what is under it. While a layer inside the popover is open, such as the list of a select, the press closes only that one. Only an element that holds the popover in its DOM still gets the click. The content gets `aria-modal`. The page does not become `inert`, and focus that a script moves outside does not close the popover.
+- `modal` keeps the user in the popover. Tab goes around inside it. A transparent `np-Backdrop` takes the press outside, so that press closes the popover, moves focus back, and does not reach what is under it. While a list, a menu or a popover inside it is open, the press closes only that one. Only an element that holds the popover in its DOM still gets the click. The content gets `aria-modal`. The page does not become `inert`, and focus that a script moves outside does not close the popover.
 - `hideOnEscape` can be `false`, or a function that is asked on each press. A function can close a step inside the popover first and return `false`. Inside a native `<dialog>` it then also calls `event.preventDefault()`, or the dialog closes too.
 - `getAnchorRect` returns a place in the viewport (`x`, `y`, `width`, `height`), and the popover shows beside it. It then needs no `PopoverDisclosure`, and focus goes back to the element that had it before.
 

@@ -144,6 +144,14 @@ test("autoSelect follows the text, also when the parent opens the list later", a
 	await expect.poll(() => active(page)).toBe("ben@example.com");
 });
 
+test("a text that the parent refuses leaves the input", async ({ page }) => {
+	await openStory(page, "suggestions");
+	const input = page.getByRole("combobox", { name: "Guests" });
+	await input.focus();
+	await page.keyboard.type("a1");
+	await expect(input).toHaveValue("a");
+});
+
 test("blurOnHoverEnd={false}: an option stays active when the pointer leaves, or the list gets shorter under it", async ({
 	page,
 }) => {

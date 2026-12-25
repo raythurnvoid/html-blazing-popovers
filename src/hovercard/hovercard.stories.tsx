@@ -16,6 +16,7 @@ import {
 	HovercardProvider,
 	type HovercardProviderProps,
 } from "./hovercard.tsx";
+import { Popover, PopoverDisclosure, PopoverProvider } from "../popover/popover.tsx";
 import { Tooltip, TooltipAnchor, TooltipProvider } from "../tooltip/tooltip.tsx";
 import "./hovercard.stories.css";
 
@@ -190,6 +191,20 @@ export const TooltipInside: Story = {
 				<button type="button">Settings</button>
 			</Card>
 		</div>
+	),
+};
+
+export const InModalPopover: Story = {
+	render: () => (
+		<PopoverProvider placement="bottom-start">
+			<PopoverDisclosure>Guests</PopoverDisclosure>
+			<Popover modal gutter={4} aria-label="Guests">
+				{/* It stays long after the pointer left. */}
+				<Card label="Ada" showTimeout={0} hideTimeout={10_000}>
+					Online
+				</Card>
+			</Popover>
+		</PopoverProvider>
 	),
 };
 

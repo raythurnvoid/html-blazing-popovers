@@ -14,8 +14,8 @@ type Outside = {
 	close: (reason: "outside" | "focus") => void;
 };
 
-// The layers that close on a press outside, for each document.
-const open_layers = new WeakMap<Document, Set<Outside>>();
+// The open layers that keep a press on the backdrop around them for themselves.
+const open_positioners = new Set<HTMLElement>();
 
 /**
  * Whether `target` is inside an element whose `aria-controls` names one of `ids`. Ariakit counts such
@@ -33,10 +33,12 @@ export function outside_controls(target: EventTarget | null, ids: Array<string |
  * A click closes only when the press also started outside, so a text selection dragged out of the
  * content does not close it. The click that opened the layer has no recorded press, so it is
  * ignored too. A right click outside and focus that moves outside also close it.
+ *
+ * With `positioner`, a press on the backdrop of a modal popover around the layer closes only the layer. A
+ * hovercard does not pass it: the user did not open it with a press.
  */
-export function outside_add(doc: Document, outside: Outside) {
-	const layers = open_layers.get(doc) ?? new Set();
-	open_layers.set(doc, layers.add(outside));
+export function outside_add(doc: Document, outside: Outside, positioner?: HTMLElement) {
+	if (positioner) open_positioners.add(positioner);
 
 	let pressedOutside: boolean | null = null;
 	const onPointerDown = (event: Event) => {
@@ -63,7 +65,7 @@ export function outside_add(doc: Document, outside: Outside) {
 	doc.addEventListener("focusin", onFocusIn);
 
 	return () => {
-		layers.delete(outside);
+		if (positioner) open_positioners.delete(positioner);
 		doc.removeEventListener("pointerdown", onPointerDown, true);
 		doc.removeEventListener("click", onClick, true);
 		doc.removeEventListener("contextmenu", onContextMenu, true);
@@ -72,10 +74,8 @@ export function outside_add(doc: Document, outside: Outside) {
 }
 
 /**
- * Call it when a layer with a backdrop opens. The returned function is true while a layer that opened later,
- * such as the list of a select inside it, closes on a press outside. The backdrop leaves the press to that layer.
+ * Whether a layer inside `positioner` is open, such as the list of a select, that takes a press on the backdrop.
  */
-export function outside_watch(doc: Document) {
-	const before = new Set(open_layers.get(doc));
-	return () => [...(open_layers.get(doc) ?? [])].some((layer) => !before.has(layer));
+export function outside_has_inner(positioner: HTMLElement) {
+	return [...open_positioners].some((inner) => positioner.contains(inner));
 }

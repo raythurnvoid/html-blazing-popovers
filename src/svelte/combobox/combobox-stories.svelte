@@ -75,11 +75,11 @@
 {:else if story === "suggestions"}
 	<div class="story-row">
 		<!-- The people load after the first key, so the list opens later than the text changes. A whole address
-		is not a search, so Enter then takes the typed text. -->
+		is not a search, so Enter then takes the typed text. No digits. -->
 		<ComboboxProvider
 			value={text}
 			setValue={(value) => {
-				text = value;
+				text = value.replace(/\d/g, "");
 				if (people.length === 0) setTimeout(() => (people = PEOPLE), 50);
 			}}
 			open={open && found.length > 0}

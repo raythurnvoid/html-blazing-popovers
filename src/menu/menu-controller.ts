@@ -347,11 +347,7 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 			const removeOutside =
 				parent || modal
 					? () => {}
-					: outside_add(doc, {
-							inside,
-							covered,
-							close: (reason) => request(false, reason),
-						});
+					: outside_add(doc, { inside, covered, close: (reason) => request(false, reason) }, shownPositioner);
 
 			// A context menu closes when the window loses focus, so it never stays open behind another window.
 			const onBlur = () => request(false, "blur");
@@ -425,7 +421,9 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 			return;
 		}
 
-		if (closeReason === "outside" || closeReason === "blur" || closeReason === "focus") return;
+		if (closeReason === "blur" || closeReason === "focus") return;
+		// A press on the backdrop of a popover around the menu leaves focus inside. Then it goes back.
+		if (closeReason === "outside" && !focusInside) return;
 		// Ariakit's rule: focus that already moved to another element outside the menu stays there.
 		const active = doc.activeElement;
 		if (active && !focusInside && focus_is_focusable(active)) return;

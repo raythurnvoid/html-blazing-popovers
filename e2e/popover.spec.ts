@@ -449,11 +449,36 @@ test("modal: a press outside closes it, presses nothing under it, and moves focu
 	await page.mouse.click(at.x, at.y);
 	await expect(dialog(page, "Event")).toBeHidden();
 	await expect(page.getByTestId("presses")).toHaveText("0");
+	// An element around the popover sees that the press was used.
+	await expect(page.getByTestId("used")).toHaveText("true");
 	await expect(button(page, "Event")).toBeFocused();
 
 	await page.mouse.click(at.x, at.y);
 	await expect(page.getByTestId("presses")).toHaveText("1");
 });
+
+for (const [name, role] of [
+	["Color", "menu"],
+	["Guests", "dialog"],
+] as const) {
+	test(`modal: a press outside closes the ${role} inside it first, and focus goes back`, async ({ page }) => {
+		await openStory(page, "modal-layers");
+		await button(page, "Event").click();
+		await expect(dialog(page, "Note")).toBeVisible();
+		await button(page, name).click();
+		const inner = page.getByRole(role, { name, exact: true });
+		await expect(inner).toBeVisible();
+		await page.mouse.click(5, 300);
+		await expect(inner).toBeHidden();
+		await expect(dialog(page, "Event")).toBeVisible();
+		await expect(button(page, name)).toBeFocused();
+
+		// The note is open too, but it is not inside.
+		await page.mouse.click(5, 300);
+		await expect(dialog(page, "Event")).toBeHidden();
+		await expect(button(page, "Event")).toBeFocused();
+	});
+}
 
 test("modal: a native dialog opened from inside is above it, and Escape closes one at a time", async ({ page }) => {
 	await openStory(page, "modal");

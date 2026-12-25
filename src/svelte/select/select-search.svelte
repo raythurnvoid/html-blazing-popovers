@@ -33,6 +33,12 @@ caller filters the options from the input value. An uncontrolled input is cleare
 	$effect(() => {
 		if (input) select.registerSearch(input, settings);
 	});
+
+	function change(target: HTMLInputElement, composing: boolean) {
+		// The caller can refuse or change the text, like in `Combobox`.
+		if (rest.value !== undefined && target.value !== rest.value) target.value = rest.value;
+		select.searchChanged(composing);
+	}
 </script>
 
 <input
@@ -48,10 +54,10 @@ caller filters the options from the input value. An uncontrolled input is cleare
 	}}
 	oninput={(event) => {
 		oninput?.(event);
-		select.searchChanged((event as Event as InputEvent).isComposing);
+		change(event.currentTarget, (event as Event as InputEvent).isComposing);
 	}}
 	oncompositionend={(event) => {
 		oncompositionend?.(event);
-		select.searchChanged(false);
+		change(event.currentTarget, false);
 	}}
 />

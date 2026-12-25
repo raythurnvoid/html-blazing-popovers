@@ -266,11 +266,11 @@ export function createSelect(initial: SelectOptions, defaultValue: SelectValue) 
 			if (!shownPositioner.matches(":popover-open")) shownPositioner.showPopover({ source: trigger ?? shownAnchor });
 
 			const removeLayer = layer_stack_add(win, { escape });
-			const removeOutside = outside_add(doc, {
-				inside,
-				covered,
-				close: (reason) => request(false, reason),
-			});
+			const removeOutside = outside_add(
+				doc,
+				{ inside, covered, close: (reason) => request(false, reason) },
+				shownPositioner,
+			);
 
 			// Paint one frame without data-enter so a CSS enter transition can run.
 			let frame = win.requestAnimationFrame(() => {

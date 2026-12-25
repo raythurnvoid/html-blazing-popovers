@@ -595,6 +595,7 @@ export const AnchorRect: Story = {
 	render: function Render() {
 		const [log, onPick] = useValueLog();
 		const [open, setOpen] = useState(true);
+		const [query, setQuery] = useState("");
 
 		return (
 			<div>
@@ -611,7 +612,14 @@ export const AnchorRect: Story = {
 							anchorRect={{ x: 300, y: 200, width: 2, height: 18 }}
 							unmountOnHide
 						>
-							<SelectSearch className="story-search" aria-label="Search files" autoSelect />
+							{/* The parent refuses digits. */}
+							<SelectSearch
+								className="story-search"
+								aria-label="Search files"
+								autoSelect
+								value={query}
+								onChange={(event) => setQuery(event.currentTarget.value.replace(/\d/g, ""))}
+							/>
 							<SelectList aria-label="Files">
 								{["image.png", "video.mp4"].map((file) => (
 									<SelectItem key={file} value={file} className="story-option">

@@ -16,6 +16,7 @@ import {
 	type PopoverProviderProps,
 } from "./popover.tsx";
 import { Tooltip, TooltipAnchor, TooltipProvider } from "../tooltip/tooltip.tsx";
+import { Menu, MenuButton, MenuItem, MenuProvider } from "../menu/menu.tsx";
 import { PLACEMENTS } from "../layer/placement.ts";
 import "./popover.stories.css";
 
@@ -415,13 +416,15 @@ export const Modal: Story = {
 	render: function Render() {
 		const dialog = useRef<HTMLDialogElement>(null);
 		const [presses, setPresses] = useState(0);
+		const [used, setUsed] = useState(false);
 
 		return (
-			<div className="story-row">
+			<div className="story-row" onMouseDown={(event) => setUsed(event.defaultPrevented)}>
 				<button type="button" onClick={() => setPresses((value) => value + 1)}>
 					Outside
 				</button>
 				<output data-testid="presses">{presses}</output>
+				<output data-testid="used">{String(used)}</output>
 				<PopoverProvider>
 					<PopoverDisclosure>Event</PopoverDisclosure>
 					<Popover className="story-Popover" gutter={4} modal aria-label="Event">
@@ -438,6 +441,38 @@ export const Modal: Story = {
 						Cancel
 					</button>
 				</dialog>
+			</div>
+		);
+	},
+};
+
+export const ModalLayers: Story = {
+	render: function Render() {
+		const [open, setOpen] = useState(false);
+
+		return (
+			<div className="story-row">
+				<PopoverProvider setOpen={setOpen}>
+					<PopoverDisclosure>Event</PopoverDisclosure>
+					<Popover className="story-Popover" gutter={4} modal aria-label="Event">
+						<MenuProvider>
+							<MenuButton>Color</MenuButton>
+							<Menu gutter={4}>
+								<MenuItem>Red</MenuItem>
+							</Menu>
+						</MenuProvider>
+						<Pop label="Guests">
+							<button type="button">Add</button>
+						</Pop>
+					</Popover>
+				</PopoverProvider>
+				{/* Opens later, somewhere else on the page, and does not listen to a close. */}
+				<PopoverProvider open={open} placement="right">
+					<PopoverDisclosure>Note</PopoverDisclosure>
+					<Popover className="story-Popover" gutter={4} aria-label="Note">
+						Saved
+					</Popover>
+				</PopoverProvider>
 			</div>
 		);
 	},

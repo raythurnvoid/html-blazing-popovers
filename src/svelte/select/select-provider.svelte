@@ -29,7 +29,15 @@ Owns one select. Put one `Select` (the trigger) and one `SelectPopover` inside i
 		setOpen,
 		placement = "bottom-start",
 	}: SelectProviderProps<V> = $props();
-	const options = $derived({ placement, value, setValue: setValue as SelectOptions["setValue"], open, setOpen });
+	const options = $derived({
+		placement,
+		// A copy: the caller can change the array in place. The parts read it while they attach, and a change of the
+		// array itself would attach them again, so the active option would be lost.
+		value: $state.snapshot(value) as V | undefined,
+		setValue: setValue as SelectOptions["setValue"],
+		open,
+		setOpen,
+	});
 	const select = createSelect(...untrack(() => [options, defaultValue ?? ""] as const));
 	setContext(SELECT_CONTEXT, select);
 

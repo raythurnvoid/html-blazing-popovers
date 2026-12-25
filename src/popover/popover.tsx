@@ -306,7 +306,7 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 				<div
 					className={"np-Backdrop" satisfies Popover_ClassNames}
 					aria-hidden="true"
-					onMouseDown={(event) => popover.handleBackdropMouseDown(event.nativeEvent)}
+					onMouseDown={(event) => popover.handleBackdropMouseDown(event)}
 				/>
 			)}
 			{modal && (

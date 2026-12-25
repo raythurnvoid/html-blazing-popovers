@@ -27,7 +27,7 @@
 	const onPick = (value: string) => picks.push(value);
 
 	let modes = $state(MODES);
-	let colors = $state<readonly string[]>(["Red"]);
+	const colors = $state(["Red"]);
 	let submits = $state(0);
 	let chat = $state("Chat 2");
 	let starred = $state<string[]>([]);
@@ -35,6 +35,7 @@
 	let open = $state(false);
 	let refuseClose = $state(false);
 	let caretOpen = $state(true);
+	let query = $state("");
 	let dialog = $state<HTMLDialogElement>();
 </script>
 
@@ -112,7 +113,8 @@
 {:else if story === "multiple"}
 	<div class="story-row">
 		<output data-testid="value">{colors.join(",")}</output>
-		<SelectProvider value={colors} setValue={(next: readonly string[]) => (colors = next)}>
+		<!-- In place, as a Svelte app can do it. -->
+		<SelectProvider value={colors} setValue={(next: readonly string[]) => colors.splice(0, Infinity, ...next)}>
 			<SelectLabel class="story-label">Colors</SelectLabel>
 			<Select class="story-trigger">{colors.join(", ") || "None"}</Select>
 			<SelectPopover class="story-Select" gutter={4}>{@render options(["Red", "Green", "Blue"])}</SelectPopover>
@@ -248,7 +250,14 @@
 					anchorRect={{ x: 300, y: 200, width: 2, height: 18 }}
 					unmountOnHide
 				>
-					<SelectSearch class="story-search" aria-label="Search files" autoSelect />
+					<!-- The parent refuses digits. -->
+					<SelectSearch
+						class="story-search"
+						aria-label="Search files"
+						autoSelect
+						value={query}
+						oninput={(event) => (query = event.currentTarget.value.replace(/\d/g, ""))}
+					/>
 					<SelectList aria-label="Files">{@render options(["image.png", "video.mp4"])}</SelectList>
 				</SelectPopover>
 			</SelectProvider>

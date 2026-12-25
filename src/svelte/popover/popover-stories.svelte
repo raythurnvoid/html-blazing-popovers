@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { PLACEMENTS } from "../../layer/placement.ts";
 	import "../../popover/popover.stories.css";
+	import { Menu, MenuButton, MenuItem, MenuProvider } from "../menu/menu.ts";
 	import TipButton from "../story-tip-button.svelte";
 	import { Tooltip, TooltipAnchor, TooltipProvider } from "../tooltip/tooltip.ts";
 	import Pop from "./popover-stories-pop.svelte";
@@ -23,6 +24,7 @@
 	let hide = $state<"none" | "visibility" | "display">("none");
 	let off = $state(false);
 	let presses = $state(0);
+	let used = $state(false);
 	let rect = $state<{ x: number; y: number; width: number; height: number } | null>(null);
 	let asking = $state(false);
 </script>
@@ -184,9 +186,10 @@
 
 	<!-- #region layers -->
 {:else if story === "modal"}
-	<div class="story-row">
+	<div class="story-row" role="presentation" onmousedown={(event) => (used = event.defaultPrevented)}>
 		<button type="button" onclick={() => (presses += 1)}>Outside</button>
 		<output data-testid="presses">{presses}</output>
+		<output data-testid="used">{used}</output>
 		<PopoverProvider>
 			<PopoverDisclosure>Event</PopoverDisclosure>
 			<Popover class="story-Popover" gutter={4} modal aria-label="Event">
@@ -199,6 +202,24 @@
 		<dialog bind:this={dialog} aria-label="Send updates?">
 			<button type="button" onclick={() => dialog!.close()}>Cancel</button>
 		</dialog>
+	</div>
+{:else if story === "modal-layers"}
+	<div class="story-row">
+		<PopoverProvider setOpen={(next) => (open = next)}>
+			<PopoverDisclosure>Event</PopoverDisclosure>
+			<Popover class="story-Popover" gutter={4} modal aria-label="Event">
+				<MenuProvider>
+					<MenuButton>Color</MenuButton>
+					<Menu gutter={4}><MenuItem>Red</MenuItem></Menu>
+				</MenuProvider>
+				<Pop label="Guests"><button type="button">Add</button></Pop>
+			</Popover>
+		</PopoverProvider>
+		<!-- Opens later, somewhere else on the page, and does not listen to a close. -->
+		<PopoverProvider {open} placement="right">
+			<PopoverDisclosure>Note</PopoverDisclosure>
+			<Popover class="story-Popover" gutter={4} aria-label="Note">Saved</Popover>
+		</PopoverProvider>
 	</div>
 {:else if story === "hide-on-escape"}
 	<div class="story-row">

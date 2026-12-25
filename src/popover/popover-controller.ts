@@ -3,7 +3,7 @@ import { anchor_rect_place, type AnchorRect } from "../layer/anchor-rect.ts";
 import { focus_first_in, focus_is_focusable, focus_last_in } from "../layer/focus.ts";
 import { layer_stack_add } from "../layer/layer-stack.ts";
 import { modal_watch } from "../layer/modal.ts";
-import { outside_add, outside_watch } from "../layer/outside.ts";
+import { outside_add, outside_has_inner } from "../layer/outside.ts";
 import type { Placement } from "../layer/placement.ts";
 
 export type PopoverOptions = {
@@ -61,7 +61,6 @@ export function createPopover(initial: PopoverOptions) {
 		anchor: HTMLElement;
 		positioner: HTMLElement;
 		underModal: () => boolean;
-		underLayer: () => boolean;
 		hide: () => void;
 	} | null = null;
 	const listeners = new Set<() => void>();
@@ -146,12 +145,16 @@ export function createPopover(initial: PopoverOptions) {
 			// The backdrop of a modal popover takes every press outside.
 			const removeOutside = modal
 				? () => {}
-				: outside_add(doc, {
-						inside,
-						covered,
-						// Focus that moved outside stays there, so it is not an "outside" close for focus restore.
-						close: (reason) => request(false, reason === "outside" ? "outside" : null),
-					});
+				: outside_add(
+						doc,
+						{
+							inside,
+							covered,
+							// Focus that moved outside stays there, so it is not an "outside" close for focus restore.
+							close: (reason) => request(false, reason === "outside" ? "outside" : null),
+						},
+						shownPositioner,
+					);
 
 			// Paint one frame without data-enter so a CSS enter transition can run.
 			let frame = win.requestAnimationFrame(() => {
@@ -175,7 +178,6 @@ export function createPopover(initial: PopoverOptions) {
 				anchor: shownAnchor,
 				positioner: shownPositioner,
 				underModal: modal_watch(doc),
-				underLayer: outside_watch(doc),
 				hide: () => {
 					win.cancelAnimationFrame(frame);
 					content?.removeAttribute("data-enter");
@@ -190,14 +192,16 @@ export function createPopover(initial: PopoverOptions) {
 
 	/**
 	 * Ariakit's focus restore: go back to the disclosure, or without one to the element that had focus
-	 * before. Not when an outside click or right click closed the popover, or when focus already sits on
-	 * another element outside it.
+	 * before. Not when focus already sits on another element outside the popover, or when an outside click or
+	 * right click closed it. A press on the backdrop of a popover around it leaves focus inside, so then it does.
 	 */
 	function restoreFocus() {
 		const target = disclosure ?? (focusedBefore as HTMLElement | null);
-		if (!target || closeReason === "outside") return;
+		if (!target) return;
 		const active = target.ownerDocument.activeElement;
-		if (active && !positioner?.contains(active) && focus_is_focusable(active)) return;
+		const focusInside = !!positioner?.contains(active);
+		if (closeReason === "outside" && !focusInside) return;
+		if (active && !focusInside && focus_is_focusable(active)) return;
 		target.focus({ preventScroll: true });
 	}
 
@@ -300,13 +304,13 @@ export function createPopover(initial: PopoverOptions) {
 			if (closeOnEscape(event)) event.preventDefault();
 		},
 		/**
-		 * A press on the backdrop closes the popover. While a list or another layer inside it is open, the
+		 * A press on the backdrop closes the popover. While a list, a menu or a popover inside it is open, the
 		 * press closes only that one.
 		 */
-		handleBackdropMouseDown(event: MouseEvent) {
+		handleBackdropMouseDown(event: { preventDefault: () => void }) {
 			// The press must not take the focus away again.
 			event.preventDefault();
-			if (!shown?.underLayer()) request(false, "toggle");
+			if (!positioner || !outside_has_inner(positioner)) request(false, "toggle");
 		},
 		/**
 		 * Register the disclosure node. A popover has one disclosure.

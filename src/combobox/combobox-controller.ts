@@ -203,7 +203,7 @@ export function createCombobox(initial: ComboboxOptions) {
 			if (!shownPositioner.matches(":popover-open")) shownPositioner.showPopover();
 
 			const removeLayer = layer_stack_add(win, { escape });
-			const removeOutside = outside_add(doc, { inside, covered, close: () => request(false) });
+			const removeOutside = outside_add(doc, { inside, covered, close: () => request(false) }, shownPositioner);
 
 			// Paint one frame without data-enter so a CSS enter transition can run.
 			let frame = win.requestAnimationFrame(() => {
