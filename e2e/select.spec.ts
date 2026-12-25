@@ -385,6 +385,20 @@ test("a controlled parent can refuse a close, and setOpen still runs", async ({ 
 	await expect(page.getByTestId("requests")).toHaveText("open,closed");
 });
 
+test("after a press outside that the parent refused, its own close moves focus back to the trigger", async ({
+	page,
+}) => {
+	await openStory(page, "controlled");
+	await page.getByRole("checkbox", { name: "Refuse close" }).check();
+	await trigger(page, "Mode").click();
+	await page.mouse.click(5, 500);
+	await expect(page.getByTestId("requests")).toHaveText("open,closed");
+	await listbox(page, "Mode").focus();
+	await page.keyboard.press("Delete");
+	await expect(listbox(page, "Mode")).toBeHidden();
+	await expect(trigger(page, "Mode")).toBeFocused();
+});
+
 test("StrictMode: one click opens one list, the next click closes it", async ({ page }) => {
 	await openStory(page, "strict-toggle");
 	await recordToggles(page);

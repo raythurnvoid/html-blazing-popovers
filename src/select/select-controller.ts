@@ -268,7 +268,7 @@ export function createSelect(initial: SelectOptions, defaultValue: SelectValue) 
 			const removeLayer = layer_stack_add(win, { escape });
 			const removeOutside = outside_add(
 				doc,
-				{ inside, covered, close: (reason) => request(false, reason) },
+				{ inside, covered, close: (reason) => request(false, reason), focused: () => (closeReason = null) },
 				shownPositioner,
 			);
 

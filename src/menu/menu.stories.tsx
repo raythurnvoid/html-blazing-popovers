@@ -377,6 +377,9 @@ export const StrictControlled: Story = {
 						<MenuButton>Sticky</MenuButton>
 						<Menu className="story-Menu">
 							<MenuItem className="story-MenuItem">Stay</MenuItem>
+							<MenuItem className="story-MenuItem" hideOnClick={false} onClick={() => setSticky(false)}>
+								Close by parent
+							</MenuItem>
 						</Menu>
 					</MenuProvider>
 					<button type="button" onClick={() => setOpen((value) => !value)}>

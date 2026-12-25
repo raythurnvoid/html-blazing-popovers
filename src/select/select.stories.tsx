@@ -467,6 +467,8 @@ export const Controlled: Story = {
 						setRequests((items) => [...items, next ? "open" : "closed"]);
 						if (next || !refuseClose) setOpen(next);
 					}}
+					// Delete closes it without a request.
+					popover={{ onKeyDown: (event) => event.key === "Delete" && setOpen(false) }}
 				/>
 				<button type="button">Outside</button>
 			</div>

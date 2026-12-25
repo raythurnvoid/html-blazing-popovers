@@ -855,6 +855,18 @@ test("a controlled parent can refuse a close: Escape, an item click, and an outs
 	await expect(button(page, "Sticky")).toHaveAttribute("aria-expanded", "true");
 	expect(await toggles(page)).toEqual([]);
 });
+
+test("after a press outside that the parent refused, its own close moves focus back to the button", async ({
+	page,
+}) => {
+	await openStory(page, "strict-controlled");
+	await button(page, "Sticky").click();
+	await page.mouse.click(5, 500);
+	await expect.poll(() => log(page)).toBe("sticky open,sticky asked closed");
+	await item(page, "Close by parent").click();
+	await expect(menu(page, "Sticky")).toBeHidden();
+	await expect(button(page, "Sticky")).toBeFocused();
+});
 // #endregion controlled
 
 // #region submenus

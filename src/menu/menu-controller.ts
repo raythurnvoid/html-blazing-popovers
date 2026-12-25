@@ -347,7 +347,11 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 			const removeOutside =
 				parent || modal
 					? () => {}
-					: outside_add(doc, { inside, covered, close: (reason) => request(false, reason) }, shownPositioner);
+					: outside_add(
+							doc,
+							{ inside, covered, close: (reason) => request(false, reason), focused: () => (closeReason = null) },
+							shownPositioner,
+						);
 
 			// A context menu closes when the window loses focus, so it never stays open behind another window.
 			const onBlur = () => request(false, "blur");

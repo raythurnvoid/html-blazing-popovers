@@ -193,6 +193,12 @@
 				requests.push(next ? "open" : "closed");
 				if (next || !refuseClose) open = next;
 			}}
+			popover={{
+				// Delete closes it without a request.
+				onkeydown: (event) => {
+					if (event.key === "Delete") open = false;
+				},
+			}}
 		/>
 		<button type="button">Outside</button>
 	</div>

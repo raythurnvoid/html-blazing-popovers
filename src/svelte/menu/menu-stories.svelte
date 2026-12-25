@@ -336,6 +336,7 @@ third level. -->
 			}}
 		>
 			{@render plain("Stay")}
+			<MenuItem class="story-MenuItem" hideOnClick={false} onclick={() => (sticky = false)}>Close by parent</MenuItem>
 		</Drop>
 		<button type="button" onclick={() => (open = !open)}>Toggle from outside</button>
 	</div>
