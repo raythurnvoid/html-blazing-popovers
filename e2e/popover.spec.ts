@@ -338,6 +338,23 @@ test("slide: the popover moves along its trigger just as far as it needs, and ch
 	}
 });
 
+test("slide: in a right-to-left part of a left-to-right page, the popover opens on the left", async ({
+	page,
+	browserName,
+}) => {
+	test.skip(browserName === "firefox", "Firefox 155 reads `self-start` in the direction of the page");
+	await openStory(page, "slide");
+	const trigger = button(page, "right-start");
+	await trigger.evaluate((node) => {
+		node.closest<HTMLElement>("#storybook-root")!.dir = "rtl";
+		Object.assign(node.style, { left: "500px", top: "200px" });
+	});
+	await trigger.focus();
+	await page.keyboard.press("Enter");
+	const { x, y, width } = await box(dialog(page, "right-start"));
+	expect({ right: Math.round(x + width), top: Math.round(y) }).toEqual({ right: 500 - 8, top: 200 });
+});
+
 test("getAnchorRect: no trigger, the popover follows the rect, and focus goes back to where it was", async ({
 	page,
 }) => {
@@ -561,6 +578,33 @@ test("a parent close also closes a tooltip open inside it", async ({ page }) => 
 	await expect(button(page, "Link")).toBeFocused();
 });
 
+test("an open list of a customizable select: Escape closes the list, then the popover", async ({
+	page,
+	browserName,
+}) => {
+	test.skip(browserName !== "chromium", "Only Chromium has customizable selects");
+	await openStory(page, "basic");
+	await button(page, "Filters").click();
+	await page.addStyleTag({ content: "select, ::picker(select) { appearance: base-select }" });
+	await dialog(page, "Filters").evaluate((node) => {
+		node.insertAdjacentHTML(
+			"beforeend",
+			'<select aria-label="Sort"><option>Name</option><option>Date</option></select>',
+		);
+	});
+	const select = page.locator("select[aria-label=Sort]");
+	const isOpen = () => select.evaluate((node) => node.matches(":open"));
+	await select.focus();
+	await page.keyboard.press("ArrowDown");
+	await expect.poll(isOpen).toBe(true);
+
+	await page.keyboard.press("Escape");
+	await expect.poll(isOpen).toBe(false);
+	await expect(dialog(page, "Filters")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(dialog(page, "Filters")).toBeHidden();
+});
+
 test("an input that uses Escape first keeps the popover open", async ({ page }) => {
 	await openStory(page, "escape-owner");
 	await button(page, "Search").click();
@@ -588,6 +632,8 @@ for (const story of ["in-dialog", "in-ariakit-dialog"]) {
 		await expect(dialog(page, "Options")).toBeHidden();
 		await expect(settings).toBeVisible();
 		await expect(button(page, "Options")).toBeFocused();
+		// React's own event must say it too: an app dialog often reads it there.
+		if (story === "in-dialog" && !is_svelte()) await expect(settings).toHaveAttribute("data-prevented", "Escape true");
 
 		await page.keyboard.press("Escape");
 		await expect(settings).toBeHidden();

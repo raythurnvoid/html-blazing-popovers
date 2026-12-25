@@ -56,13 +56,13 @@
 
 	.np-Slide:where([data-side="left"]) {
 		inset-inline: 0 anchor(outside);
-		justify-self: end;
+		justify-self: self-end;
 		position-try-fallbacks: flip-inline, --np-Slide-left;
 	}
 
 	.np-Slide:where([data-side="right"]) {
 		inset-inline: anchor(outside) 0;
-		justify-self: start;
+		justify-self: self-start;
 		position-try-fallbacks: flip-inline, --np-Slide-right;
 	}
 

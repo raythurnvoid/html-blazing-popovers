@@ -1684,6 +1684,14 @@ test("without virtual focus, the active item has focus, and with both, Left and 
 	await page.keyboard.press("Space");
 	await expect(colors).toBeHidden();
 	expect(await log(page)).toBe("menu First,Purple,menu First,Red");
+
+	// A screen reader can move the focus itself. Enter then clicks the focused item.
+	await button(page, "First").click({ button: "right" });
+	await expect(radio(page, "Red")).toBeFocused();
+	await radio(page, "Pink").evaluate((node) => node.focus());
+	await page.keyboard.press("Enter");
+	await expect(colors).toBeHidden();
+	expect(await log(page)).toBe("menu First,Purple,menu First,Red,menu First,Pink");
 });
 
 test("modal: Tab closes the menu, and focus goes back", async ({ page }) => {

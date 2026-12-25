@@ -8,7 +8,7 @@ type Layer = {
 	 * Handle a Tab press, for a modal layer that keeps the focus. Return true when this layer moved the
 	 * focus. Return false to let the browser move it.
 	 */
-	tab?: (event: KeyboardEvent) => boolean;
+	tab?: ((event: KeyboardEvent) => boolean) | undefined;
 };
 
 const stacks = new WeakMap<Window, Layer[]>();

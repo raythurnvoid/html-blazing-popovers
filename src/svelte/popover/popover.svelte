@@ -86,11 +86,11 @@ positioning places it, so opening it does no JavaScript layout work.
 		{/if}
 		<!-- tabindex: the content takes focus when it has nothing focusable inside, like an Ariakit dialog. -->
 		<div
+			aria-modal={modal || undefined}
 			{...rest}
 			{@attach setContent}
 			id={id ?? generatedId}
 			role="dialog"
-			aria-modal={modal || undefined}
 			tabindex="-1"
 			class={["np-Popover", className]}
 			data-side={side}

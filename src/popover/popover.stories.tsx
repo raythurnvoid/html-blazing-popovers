@@ -557,13 +557,19 @@ export const EscapeOwner: Story = {
 export const InDialog: Story = {
 	render: function Render() {
 		const dialog = useRef<HTMLDialogElement>(null);
+		const [prevented, setPrevented] = useState("");
 
 		return (
 			<>
 				<button type="button" onClick={() => dialog.current?.showModal()}>
 					Open dialog
 				</button>
-				<dialog ref={dialog} aria-label="Settings">
+				<dialog
+					ref={dialog}
+					aria-label="Settings"
+					data-prevented={prevented}
+					onKeyDown={(event) => setPrevented(`${event.key} ${event.defaultPrevented}`)}
+				>
 					<p>Escape closes the popover first, then the dialog.</p>
 					<Pop label="Options">
 						<button type="button">Option</button>

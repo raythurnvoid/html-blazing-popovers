@@ -159,8 +159,10 @@ third level. -->
 	{@render log()}
 	<div class="story-tree">
 		{#each ["First", "Second"] as name (name)}
+			<!-- Safari focuses a clicked button only when it has a tabindex. -->
 			<button
 				type="button"
+				tabindex="0"
 				onclick={() => add(`click ${name}`)}
 				oncontextmenu={(event) => {
 					event.preventDefault();

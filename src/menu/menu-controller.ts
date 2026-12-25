@@ -545,6 +545,11 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		endGrace();
 		if (event.defaultPrevented || event.isComposing) return;
 
+		// Without virtual focus, a screen reader can move the focus to another item.
+		const focusedItem = options.virtualFocus ? null : levelItem(event.target);
+		if (focusedItem) active.set(focusedItem, false);
+		const activeItem = active.get();
+
 		// Space is a typeahead character only inside a running search. Otherwise it clicks.
 		if (event.key !== " " || typeaheadBuffer) {
 			if (handleTypeahead(event)) return;
@@ -554,7 +559,6 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		const rtl = getComputedStyle(content).direction === "rtl";
 		const openKey = rtl ? "ArrowLeft" : "ArrowRight";
 		const closeKey = rtl ? "ArrowRight" : "ArrowLeft";
-		const activeItem = active.get();
 		const index = activeItem ? list.indexOf(activeItem) : -1;
 
 		let key = event.key;
@@ -767,7 +771,7 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		 */
 		configureContent(next: MenuContentOptions) {
 			contentOptions = next;
-			if (open) sync();
+			if (open && (next.getAnchorRect || rectAnchor)) sync();
 		},
 		request,
 		root,

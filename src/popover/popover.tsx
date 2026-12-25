@@ -272,6 +272,8 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 	const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
 		onKeyDown?.(event);
 		popover.handleKeyDown(event.nativeEvent);
+		// React's own event does not see a preventDefault on the native one.
+		if (event.nativeEvent.defaultPrevented) event.preventDefault();
 	};
 
 	if (!open && unmountOnHide) return null;
@@ -316,11 +318,11 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 				/>
 			)}
 			<div
+				aria-modal={modal || undefined}
 				{...rest}
 				ref={setContent}
 				id={id ?? generatedId}
 				role="dialog"
-				aria-modal={modal || undefined}
 				// The content takes focus when it has nothing focusable inside, like an Ariakit dialog.
 				tabIndex={-1}
 				className={cx("np-Popover" satisfies Popover_ClassNames, className)}

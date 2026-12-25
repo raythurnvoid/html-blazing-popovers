@@ -655,6 +655,8 @@ export const Modal: Story = {
 						<button
 							key={name}
 							type="button"
+							// Safari focuses a clicked button only when it has a tabindex.
+							tabIndex={0}
 							onClick={() => add(`click ${name}`)}
 							onContextMenu={(event) => {
 								event.preventDefault();

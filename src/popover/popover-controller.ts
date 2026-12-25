@@ -244,6 +244,8 @@ export function createPopover(initial: PopoverOptions) {
 	}
 
 	function closeOnEscape(event: KeyboardEvent) {
+		// Only the open list of a customizable `<select>` puts focus on an option. The browser closes it.
+		if (event.target instanceof HTMLOptionElement) return false;
 		const { hideOnEscape } = contentOptions;
 		if (!(typeof hideOnEscape === "function" ? hideOnEscape(event) : hideOnEscape)) return false;
 		request(false, "escape");
@@ -282,7 +284,7 @@ export function createPopover(initial: PopoverOptions) {
 		 */
 		configureContent(next: PopoverContentOptions) {
 			contentOptions = next;
-			if (open) sync();
+			if (open && (next.getAnchorRect || rectAnchor)) sync();
 		},
 		request,
 		focusEdge,
