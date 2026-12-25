@@ -348,15 +348,16 @@ export function createSelect(initial: SelectOptions, defaultValue: SelectValue) 
 
 	/**
 	 * Where focus goes when the list closes. It runs before the list hides, so focus never falls back to
-	 * the page body. Ariakit's rule: focus that already moved to another element outside stays there.
+	 * the page body. Ariakit's rule: focus that already moved to another element outside stays there. A press
+	 * outside moves it before the list closes, unless something kept it here, such as the backdrop of a popover.
 	 */
 	function restoreFocus() {
-		const doc = positioner?.ownerDocument ?? trigger?.ownerDocument;
 		const target = trigger ?? (focusBeforeOpen?.isConnected ? focusBeforeOpen : null);
 		focusBeforeOpen = null;
-		if (!doc || !target || closeReason === "outside" || closeReason === "focus") return;
-		const focused = doc.activeElement;
+		if (!target || closeReason === "focus") return;
+		const focused = target.ownerDocument.activeElement;
 		const focusInside = !!positioner?.contains(focused);
+		if (closeReason === "outside" && !focusInside) return;
 		if (focused && !focusInside && focused !== target && focus_is_focusable(focused)) return;
 		target.focus({ preventScroll: true });
 	}

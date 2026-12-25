@@ -15,8 +15,8 @@ Read [README.md](README.md) and [.agents/skills/html-blazing-popovers/SKILL.md](
   - `src/hovercard/hovercard.tsx`: `HovercardProvider`, `HovercardAnchor`, `HovercardDisclosure`, `Hovercard`, `HovercardArrow`.
   - `src/select/select.tsx`: `SelectProvider`, `SelectLabel`, `Select`, `SelectPopover`, `SelectSearch`, `SelectList`, `SelectItem` (with the attached `SelectItem.useActive`), `SelectGroup`, `SelectGroupLabel`.
   - `src/combobox/combobox.tsx`: `ComboboxProvider`, `ComboboxLabel`, `Combobox`, `ComboboxPopover`, `ComboboxList`, `ComboboxItem`, `ComboboxGroup`, `ComboboxGroupLabel`, `ComboboxCancel`.
-  - `src/svelte/tooltip/tooltip.ts`, `src/svelte/popover/popover.ts`, `src/svelte/menu/menu.ts`: the same names for Svelte 5, and the `tooltip()` attachment.
-- React and Svelte share the controllers, `tooltip-anchor.ts`, `menu-events.ts`, `arrow-style.ts`, and the CSS files. Put behavior there, not in a component, and do not import a framework in them. After a change in a shared file, run the spec of that widget for both, for example `e2e/menu.spec.ts` in `chromium` and `svelte-chromium`.
+  - `src/svelte/<widget>/<widget>.ts` for the tooltip, the popover, the menu, the select, and the combobox: the same names for Svelte 5, and the `tooltip()` attachment. The hovercard has no Svelte version.
+- React and Svelte share the controllers, `tooltip-anchor.ts`, `menu-events.ts`, `select-events.ts`, `combobox-events.ts`, `arrow-style.ts`, and the CSS files. Put behavior there, not in a component, and do not import a framework in them. After a change in a shared file, run the spec of that widget for both, for example `e2e/menu.spec.ts` in `chromium` and `svelte-chromium`.
 - Do not add Ariakit store props. The supported props are listed in the README.
 - Storybook and Playwright use port `6116`. Do not use `5173` or `6006`.
 - Playwright must use its own Chromium. Do not drive the user's signed-in browser.

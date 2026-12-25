@@ -83,12 +83,13 @@ StrictMode detaches and attaches refs. `setPositioner(null)` syncs in a microtas
 
 ## Svelte
 
-`src/svelte/tooltip/`, `popover/`, and `menu/` have one component file per part, because a `.svelte` file holds one component. `tooltip.ts`, `popover.ts`, and `menu.ts` are the modules that the package exports. The components only bind the shared files to Svelte: `createSubscriber` does the job of `useSyncExternalStore` (`snapshot_reader` in `svelte-utils.ts`), and attachments do the job of refs. `TooltipAnchor` calls the caller's handlers from its own listeners, because Svelte runs a delegated handler of the caller after them. Only `onkeydown` is a prop, so a parent's `preventDefault()` still counts.
+`src/svelte/tooltip/`, `popover/`, `menu/`, `select/`, and `combobox/` have one component file per part, because a `.svelte` file holds one component. The `.ts` file with the name of the folder is the module that the package exports. The hovercard has no Svelte version. The components only bind the shared files to Svelte: `createSubscriber` does the job of `useSyncExternalStore` (`snapshot_reader` in `svelte-utils.ts`), and attachments do the job of refs. `TooltipAnchor` calls the caller's handlers from its own listeners, because Svelte runs a delegated handler of the caller after them. Only `onkeydown` is a prop, so a parent's `preventDefault()` still counts.
 
 - Call the controller inside `untrack` in an effect. `configure()` can call a caller's `setOpen`, and the effect must not depend on what that reads.
 - Do not call a variable `props` or `state` in a file that uses `$props` or `$state`. Svelte then reads the rune as a store.
 - `tooltip-attachment.ts` is the short form. Do not use runes there: Vite's dependency optimizer cannot read types in a `.svelte.ts` file of a package, so an app's dev server would not start. When a text changes, Svelte runs the cleanup and the attachment again. The tooltip is kept per element and released in a microtask, so an open one stays open.
 - Prop types are in `*-types.ts` files, because `tsc` cannot read types from a `.svelte` file.
+- `Combobox` writes a refused text back into the input itself (`change`). React does this for a controlled input, and Svelte does not.
 - `configureContent()` is the one call that is not in `untrack`: it calls `getAnchorRect()`, and the effect must run again when what that reads changes.
 - When Svelte removes a component, its elements leave the page first, and focus falls back to the body. Then the attachments and the effects clean up, children first. So `destroy({ focus: true })` gives focus back with no content and no positioner. React must not pass it: StrictMode and Fast Refresh run the same cleanup.
 
@@ -104,7 +105,7 @@ The shared render merge (`merge_render_props` and `render_element`) and the Safa
 
 Outside rules follow Ariakit's `useHideOnInteractOutside`. "Inside" means the trigger or the positioner. A nested popover or a tooltip inside is a DOM child of the positioner, even though it shows in the top layer. A click closes only when the recorded press also started outside. A right click or a focus move outside closes too. An outside click or right click sets the close reason `"outside"`, and then focus is not restored. While an ancestor of the positioner has `inert` (an Ariakit modal above it), `covered()` turns off the outside rules and Escape, and CSS hides the positioner. `covered()` also needs a visible anchor: an app region turned off with `hidden` and `inert` hides the anchor, and that is not a modal, so the outside rules and Escape still work there (story `InertContainer`). Ariakit gets the same result from its DOM snapshot: nodes added after the popover opened do not count as outside. The native popover does not sit next to the modal portal, so it cannot copy that rule.
 
-`Popover` passes `modal`, `hideOnEscape`, and `getAnchorRect` through `configureContent()`, before the provider calls `configure()`. A `modal` popover adds no outside listeners. Its `np-Backdrop` asks to close with the reason `"outside"`, and two guards (`np-PopoverGuard`) and the `tab` handler of the layer stack keep Tab inside. A native modal dialog marks nothing with `inert`, so `modal_watch` (`src/layer/modal.ts`) finds one that opened later, only for `modal` layers. `getAnchorRect` puts an element over the rect (`src/layer/anchor-rect.ts`), and CSS places the popover beside it.
+`Popover` passes `modal`, `hideOnEscape`, and `getAnchorRect` through `configureContent()`, before the provider calls `configure()`. A `modal` popover adds no outside listeners. Its `np-Backdrop` asks to close with the reason `"outside"`, and two guards (`np-PopoverGuard`) and the `tab` handler of the layer stack keep Tab inside. `outside_watch` (`src/layer/outside.ts`) finds a layer that opened inside later, such as the list of a select, and the backdrop then leaves the press to that one. A native modal dialog marks nothing with `inert`, so `modal_watch` (`src/layer/modal.ts`) finds one that opened later, only for `modal` layers. `getAnchorRect` puts an element over the rect (`src/layer/anchor-rect.ts`), and CSS places the popover beside it.
 
 `slide` is `src/layer/slide.css`, shared with the menu. The positioner reaches from the aligned edge to the viewport edge, and the content grows past the aligned edge when it is longer. It needs no measuring. An open popover keeps its side while that side has room, also when its anchor moves. It picks the side again after a close that the browser painted.
 
@@ -166,6 +167,7 @@ Test timing with `page.clock` and `pauseClock` in `e2e/menu.spec.ts`: install th
 
 `src/select/select.tsx` has the regions `context`, `provider`, `label`, `trigger`, `popover`, `search`, `list`, `item` (with the attached `SelectItem.useActive`), `group`, and `group label`. `select.css` has `popover`, `item`, and `virtual anchor`. `src/select/select-controller.ts` makes one controller per provider, with the regions `items`, `show`, `value`, `keys`, and `pointer`.
 
+- The rules of a trigger click, a trigger key, and an option click are in `src/select/select-events.ts`, shared by React and Svelte.
 - Two modes. Without `SelectSearch`, the content is the listbox and holds DOM focus and `aria-activedescendant`. With it (`registerSearch`), the content is a dialog, the search input holds focus and `aria-activedescendant`, and `SelectList` is the listbox. The snapshot has `search`, so `SelectPopover` can switch the role.
 - The controller writes `aria-selected` in `registerItem` and after each pick, so a value change renders no option. `registerItem` also runs in a layout effect when an option's value changes on the same node.
 - Key handlers filter by target. The content handler runs only when `event.target === content`, so Enter and Space on a button inside an option run the button. The search handler runs on the input. The trigger handler runs only on the trigger.
@@ -185,7 +187,10 @@ Test timing with `page.clock` and `pauseClock` in `e2e/menu.spec.ts`: install th
 
 - `sync()` calls `showPopover()` without `source`. With `source`, the popup would come right after the input in the Tab order, and Tab would go into it instead of to the next element (a filter button).
 - DOM focus always stays in the input. Enter with an active option is handled in the input's capture phase: `preventDefault()` and `click()` on the option. Enter while open always calls `preventDefault()`.
-- The arrow keys loop through the input. On a closed input they open the list when `showOnKeyPress` is on.
+- The rule of an option click is in `src/combobox/combobox-events.ts`, shared by React and Svelte.
+- The arrow keys loop through the input, or around the list with `compositeElementInFocusOrder` off (the `around` loop of `list_step`). On a closed input they open the list when `showOnKeyPress` is on.
+- `activateOnOpen` runs in a microtask after the open, when the options are in the DOM. After a text change it does the work of `autoSelect`, because a controlled parent can open the list later. Else it takes the option with `data-autofocus`.
+- `inputChanged` reads `autoSelect` again in a microtask, because the caller can change it for the new text.
 - `showOnClick` opens on the press (main button, no Ctrl or Cmd), before the release.
 - `ComboboxInPopoverContext` tells a `ComboboxList` whether it sits in a popover. An inline list with no popover keeps the combobox open.
 - `handleListMouseDown` prevents focus moves out of the input, except from a `summary` inside the popup, so a details element there still toggles.

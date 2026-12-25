@@ -38,6 +38,7 @@ import {
 } from "../layer/placement.ts";
 import { LayerGroup, LayerGroupLabel, type LayerGroupLabelProps, type LayerGroupProps } from "../layer/group.tsx";
 import { createSelect, type SelectAnchorRect, type SelectController, type SelectValue } from "./select-controller.ts";
+import { select_item_click, select_trigger_click, select_trigger_key_down } from "./select-events.ts";
 import "./select.css";
 
 // #region context
@@ -185,15 +186,12 @@ export const Select = memo(function Select(props: SelectProps) {
 	const generatedId = useId();
 
 	const handleEvent = useFn((name: string, event: SyntheticEvent<HTMLElement>) => {
-		if (event.defaultPrevented) return;
-		const target = event.currentTarget;
-		if (target.matches(":disabled") || target.getAttribute("aria-disabled") === "true") return;
 		if (name === "onClick") {
-			// A click from Enter or Space has no detail.
-			select.toggle((event as MouseEvent<HTMLElement>).detail === 0);
+			select_trigger_click(select, event as MouseEvent<HTMLElement>);
 			return;
 		}
-		select.handleTriggerKeyDown((event as KeyboardEvent<HTMLElement>).nativeEvent, typeahead);
+		const { nativeEvent } = event as KeyboardEvent<HTMLElement>;
+		select_trigger_key_down(select, event, { nativeEvent, typeahead });
 	});
 
 	const merged = merge_render_props({
@@ -588,13 +586,7 @@ const SelectItem = Object.assign(
 				event.stopPropagation();
 				return;
 			}
-			if (event.defaultPrevented) return;
-			const click = event as MouseEvent<HTMLElement>;
-			const pick = typeof setValueOnClick === "function" ? setValueOnClick(click) : setValueOnClick;
-			const hideRule = hideOnClick ?? !select.isMultiple();
-			const hide = typeof hideRule === "function" ? hideRule(click) : hideRule;
-			if (pick) select.pick(value);
-			if (hide) select.request(false, "select");
+			select_item_click(select, event as MouseEvent<HTMLElement>, { value, setValueOnClick, hideOnClick });
 		});
 
 		const merged = merge_render_props({

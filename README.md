@@ -2,7 +2,7 @@
 
 A small React layer for floating UI. It uses the Popover API and CSS Anchor Positioning. It does not use Floating UI.
 
-It has a tooltip, a click popover, a menu with submenus and a context menu mode, a hovercard, a select (with an optional search input), and an editable combobox. The tooltip, the popover, and the menu also have a [Svelte version](#svelte).
+It has a tooltip, a click popover, a menu with submenus and a context menu mode, a hovercard, a select (with an optional search input), and an editable combobox. All of them except the hovercard also have a [Svelte version](#svelte).
 
 ## Why this exists
 
@@ -194,9 +194,9 @@ The popover tests skip nothing. Two WebKit habits shaped them: a click does not 
 
 ## Svelte
 
-`src/svelte/tooltip/`, `src/svelte/popover/`, and `src/svelte/menu/` are the tooltip, the popover, and the menu for Svelte 5.29 and later. They use the same controllers, event rules, placement map, and CSS files as React, so the text about each widget is true for both, except for the list at the end of this part. The same e2e tests run against both. The other widgets have no Svelte version yet. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
+`src/svelte/tooltip/`, `popover/`, `menu/`, `select/`, and `combobox/` are these widgets for Svelte 5.29 and later. They use the same controllers, event rules, placement map, and CSS files as React, so the text about each widget is true for both, except for the list at the end of this part. The same e2e tests run against both. The hovercard has no Svelte version. A new one goes into `src/svelte/<widget>/` and shares its files in the same way.
 
-React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `html-blazing-popovers/svelte/tooltip`, `html-blazing-popovers/svelte/popover`, and `html-blazing-popovers/svelte/menu`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`. An app that uses `TooltipArrow` also needs `build.cssMinify: "esbuild"` or `false`, for the reason in [In t3-chat](#in-t3-chat).
+React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `html-blazing-popovers/svelte/<widget>`, for example `html-blazing-popovers/svelte/select`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`. An app that uses `TooltipArrow` also needs `build.cssMinify: "esbuild"` or `false`, for the reason in [In t3-chat](#in-t3-chat).
 
 A plain text tooltip needs one attachment, about as short as `title="..."`:
 
@@ -252,12 +252,29 @@ A submenu renders its button as an item of the menu around it:
 </MenuProvider>
 ```
 
+A select needs a value and a setter. An app that wants the picked row to have a mark styles `[aria-selected="true"]`:
+
+```svelte
+<SelectProvider value={unit} setValue={(value: string) => (unit = value)}>
+	<SelectLabel>Unit</SelectLabel>
+	<Select>{unit}</Select>
+	<SelectPopover gutter={4}>
+		{#each units as name (name)}
+			<SelectItem value={name}>{name}</SelectItem>
+		{/each}
+	</SelectPopover>
+</SelectProvider>
+```
+
 What differs from React:
 
 - `render` is a snippet that gets the props and must spread them. There is no element `render`. The snippet decides what wins: an attribute after the spread replaces the one from the component, so join `class`, `style`, and handlers there.
 - `preventDefault()` stops the library's own handler only in a handler on the component itself, not on the element in the snippet. For the tooltip, it does nothing in `onpointerenter`, `onpointerleave`, `onfocus`, and `onblur`, because the browser cannot cancel these events. Use `showOnHover` and `showOnFocus` there.
 - There is no `ref` prop. Use `{@attach ...}` on the component.
 - A popover or a menu that leaves the page while it is open, as in the `{#if}` above, gives focus back like a close. In React, keep the provider in the page and pass `open`, because StrictMode and Fast Refresh also run the cleanup of a component that stays.
+- A select or a combobox that leaves the page gives focus back only when a close was asked just before, like in React.
+- `SelectSearch` and `Combobox` have `oninput`, not `onChange`.
+- `SelectItem.useActive(() => value)` gets a function and returns one. Call it while the row's component starts, and call the result in the template.
 - There is no `portal` prop. React only accepts it for old call sites.
 - `open` has no `bind:`. Use `open` with `setOpen`, so a parent can refuse a change.
 - Style a moving anchor with `style:` directives. When a `style="..."` string changes, Svelte writes the whole attribute again, and an open tooltip loses its `anchor-name`.
@@ -278,7 +295,7 @@ Defaults follow Ariakit: `placement` is `bottom`, `gutter` is `0`, `overflowPadd
 Four options are off by default:
 
 - `slide` is for `-start` and `-end` placements. A popover that is too long for the space to the viewport edge then moves along its trigger just as far as it needs, instead of flipping to the other alignment. When neither side of the trigger has room, it covers the trigger. Give the content a `max-width` and a `max-height` that fit the viewport.
-- `modal` keeps the user in the popover. Tab goes around inside it. A transparent `np-Backdrop` takes the press outside, so that press closes the popover, moves focus back, and does not reach what is under it. Only an element that holds the popover in its DOM still gets the click. The content gets `aria-modal`. The page does not become `inert`, and focus that a script moves outside does not close the popover.
+- `modal` keeps the user in the popover. Tab goes around inside it. A transparent `np-Backdrop` takes the press outside, so that press closes the popover, moves focus back, and does not reach what is under it. While a layer inside the popover is open, such as the list of a select, the press closes only that one. Only an element that holds the popover in its DOM still gets the click. The content gets `aria-modal`. The page does not become `inert`, and focus that a script moves outside does not close the popover.
 - `hideOnEscape` can be `false`, or a function that is asked on each press. A function can close a step inside the popover first and return `false`. Inside a native `<dialog>` it then also calls `event.preventDefault()`, or the dialog closes too.
 - `getAnchorRect` returns a place in the viewport (`x`, `y`, `width`, `height`), and the popover shows beside it. It then needs no `PopoverDisclosure`, and focus goes back to the element that had it before.
 
@@ -497,7 +514,7 @@ An option can hold buttons, like a star button in a thread row. Keep the option 
 
 The names match the Ariakit pieces that `MyCombobox` used:
 
-- `ComboboxProvider` — `value`, `defaultValue`, `setValue`, `open`, `setOpen`, `placement`, `children`. `value` is the input text.
+- `ComboboxProvider` — `value`, `defaultValue`, `setValue`, `open`, `setOpen`, `placement`, `compositeElementInFocusOrder`, `children`. `value` is the input text.
 - `ComboboxLabel` — label props. It points at the input with `for`.
 - `Combobox` — input props plus `showOnChange`, `showOnClick`, `showOnKeyPress`, and `autoSelect`.
 - `ComboboxPopover` — `children`, `gutter`, `sameWidth`, `overflowPadding`, `unmountOnHide`, `portal`, `portalElement`, and any div props for the content.
@@ -506,7 +523,7 @@ The names match the Ariakit pieces that `MyCombobox` used:
 - `ComboboxGroup` and `ComboboxGroupLabel` — div props.
 - `ComboboxCancel` — `render`, `children`, and any HTML props. It clears the input.
 
-Defaults follow Ariakit: `placement` is `bottom-start`, `gutter` is `0`, `overflowPadding` is `8`, `sameWidth` is `false`, and `unmountOnHide` is `false`. `showOnChange`, `showOnClick`, and `showOnKeyPress` are `true`, and `autoSelect` is `false`. `setValueOnClick` is `true`, and `hideOnClick` is `true` when the option has a `value`. `ComboboxCancel` is out of the Tab order and has the label "Clear input".
+Defaults follow Ariakit: `placement` is `bottom-start`, `gutter` is `0`, `overflowPadding` is `8`, `sameWidth` is `false`, and `unmountOnHide` is `false`. `showOnChange`, `showOnClick`, `showOnKeyPress`, and `compositeElementInFocusOrder` are `true`, and `autoSelect` is `false`. `setValueOnClick` is `true`, and `hideOnClick` is `true` when the option has a `value`. `ComboboxCancel` is out of the Tab order and has the label "Clear input".
 
 `ComboboxPopover` renders `np-ComboboxPositioner` and `np-Combobox`, like the select. DOM focus always stays in the input, which holds `aria-activedescendant`. Only `ComboboxPopover` subscribes to the controller. The controller writes the input's `aria-expanded`, `aria-haspopup`, and `aria-controls`. When the popover has a separate `ComboboxList`, the popover content is a `role="dialog"`, and the input points at it with `aria-haspopup="dialog"`, like Ariakit. When the popover is the list itself, the input points at the listbox.
 
@@ -515,8 +532,9 @@ Defaults follow Ariakit: `placement` is `bottom-start`, `gutter` is `0`, `overfl
 Ariakit is the behavior reference. These are checked in `e2e/combobox.spec.ts`:
 
 - Typing opens the list (`showOnChange`). A press on the input opens it (`showOnClick`). ArrowDown or ArrowUp on the closed input opens it (`showOnKeyPress`).
-- Arrow keys move the active option and loop through the input: past the last option, no option is active. Hover moves the active option too. The active option scrolls into view, also inside a scrolling container.
-- With `autoSelect`, each text change makes the first option active, after the caller filters. A navigation key turns it off until the next change.
+- Arrow keys move the active option and loop through the input: past the last option, no option is active. With `compositeElementInFocusOrder={false}` the first option comes right after the last one. Hover moves the active option too. The active option scrolls into view, also inside a scrolling container.
+- With `autoSelect`, each text change makes the first option active, after the caller filters, also when a controlled parent opens the list later. The caller can turn it on or off for each text. A navigation key turns it off until the next change.
+- When the list opens without typing, the option with `data-autofocus="true"` is active and in view, like in the menu. Without one, no option is active.
 - Enter picks the active option: it writes the option's `value` into the input and closes the list. Enter while the list is open never submits a form.
 - Escape closes the list and keeps the text. When focus was on a control inside the popup, like a `<details>` summary, it goes back to the input. `ComboboxCancel` clears the text, keeps the list open, and keeps focus in the input.
 - A hover turns `autoSelect` off, like a navigation key, so a later list change does not move the active option back to the first one. The select does the same.
@@ -556,7 +574,7 @@ vp env exec pnpm exec playwright test --project=chromium
 
 Playwright starts Storybook, and `e2e/warm-up.ts` loads one story of each file before the tests. After a source change, the first load waits while Vite compiles, and without the warm-up the first test of each worker can time out. The first command runs Playwright's own Chromium, WebKit, and Firefox, and each one again as `svelte-chromium`, `svelte-webkit`, and `svelte-firefox` for the Svelte components. The second runs Chromium only. The Svelte projects skip the StrictMode tests of the tooltip and the tests with Ariakit elements. The specs named `svelte-*` run only there. Do not use the signed-in Edge profile. Touch and pen checks use CDP input, so they run in Chromium only.
 
-Every story in the stories files (`src/tooltip/tooltip.stories.tsx`, `src/popover/popover.stories.tsx`, `src/menu/menu.stories.tsx`, `src/hovercard/hovercard.stories.tsx`, `src/select/select.stories.tsx`, `src/combobox/combobox.stories.tsx`, and the three in `src/svelte/`) is a manual check too. `ManyRows` mounts 1000 anchors for a performance check. `AriakitParity` shows each native popover next to an Ariakit one with the same placement and gutter.
+Every story in the stories files (`src/tooltip/tooltip.stories.tsx`, `src/popover/popover.stories.tsx`, `src/menu/menu.stories.tsx`, `src/hovercard/hovercard.stories.tsx`, `src/select/select.stories.tsx`, `src/combobox/combobox.stories.tsx`, and the ones in `src/svelte/`) is a manual check too. `ManyRows` mounts 1000 anchors for a performance check. `AriakitParity` shows each native popover next to an Ariakit one with the same placement and gutter.
 
 Unit tests cover the placement map, the typeahead, the list key steps, and the grace area:
 

@@ -30,6 +30,7 @@ import {
 } from "../layer/placement.ts";
 import { LayerGroup, LayerGroupLabel, type LayerGroupLabelProps, type LayerGroupProps } from "../layer/group.tsx";
 import { createCombobox, type ComboboxController } from "./combobox-controller.ts";
+import { combobox_item_click } from "./combobox-events.ts";
 import "./combobox.css";
 
 // #region context
@@ -80,6 +81,12 @@ export type ComboboxProviderProps = {
 	 * @default "bottom-start"
 	 */
 	placement?: Placement;
+	/**
+	 * Let the arrow keys go through the input at the ends of the list: past the last option no option is
+	 * active, and then the first one is. With `false`, the first option comes right after the last one.
+	 * @default true
+	 */
+	compositeElementInFocusOrder?: boolean;
 };
 
 /**
@@ -99,8 +106,17 @@ export type ComboboxProviderProps = {
  * ```
  */
 export const ComboboxProvider = memo(function ComboboxProvider(props: ComboboxProviderProps) {
-	const { children, value, defaultValue = "", setValue, open, setOpen, placement = "bottom-start" } = props;
-	const options = { placement, value, setValue, open, setOpen };
+	const {
+		children,
+		value,
+		defaultValue = "",
+		setValue,
+		open,
+		setOpen,
+		placement = "bottom-start",
+		compositeElementInFocusOrder = true,
+	} = props;
+	const options = { placement, compositeElementInFocusOrder, value, setValue, open, setOpen };
 	const [combobox] = useState(() => createCombobox(options));
 
 	useLayoutEffect(() => {
@@ -521,12 +537,7 @@ export const ComboboxItem = memo(function ComboboxItem(props: ComboboxItemProps)
 			event.stopPropagation();
 			return;
 		}
-		if (event.defaultPrevented) return;
-		const click = event as MouseEvent<HTMLElement>;
-		const setText = typeof setValueOnClick === "function" ? setValueOnClick(click) : setValueOnClick;
-		const hideRule = hideOnClick ?? value !== undefined;
-		const hide = typeof hideRule === "function" ? hideRule(click) : hideRule;
-		combobox.pick({ value, setValue: setText, hide });
+		combobox_item_click(combobox, event as MouseEvent<HTMLElement>, { value, setValueOnClick, hideOnClick });
 	});
 
 	const merged = merge_render_props({

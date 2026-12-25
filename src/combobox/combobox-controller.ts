@@ -13,6 +13,7 @@ export type ComboboxOptions = {
 	setValue: ((value: string) => void) | undefined;
 	open: boolean | undefined;
 	setOpen: ((open: boolean) => void) | undefined;
+	compositeElementInFocusOrder: boolean;
 };
 
 /**
@@ -243,6 +244,18 @@ export function createCombobox(initial: ComboboxOptions) {
 		sync();
 		watchList();
 		notify();
+		// After the update that puts the options in the DOM.
+		if (value) queueMicrotask(activateOnOpen);
+	}
+
+	/**
+	 * The option that is active when the list opens. After a text change with autoSelect it is the first one,
+	 * also when a controlled parent opens the list later. Else it is the one with `data-autofocus`, if any.
+	 */
+	function activateOnOpen() {
+		if (!open) return;
+		if (autoSelectArmed) active.set(enabledItems()[0] ?? null, true);
+		else if (!active.get()) move(enabledItems().find((item) => item.matches("[data-autofocus=true]")));
 	}
 
 	/**
@@ -277,7 +290,8 @@ export function createCombobox(initial: ComboboxOptions) {
 
 	/**
 	 * Keys in the input, after the caller's `onKeyDown`. The arrows loop through the input (last option,
-	 * then no active option, then the first), like Ariakit's combobox. Home and End stay in the text.
+	 * then no active option, then the first), like Ariakit's combobox, unless `compositeElementInFocusOrder`
+	 * is off. Home and End stay in the text.
 	 */
 	function handleInputKeyDown(event: KeyboardEvent) {
 		if (event.isComposing) return;
@@ -303,7 +317,8 @@ export function createCombobox(initial: ComboboxOptions) {
 				list_page_item({ list: enabled, from: current, step: event.key === "PageDown" ? 1 : -1, container: listbox() }),
 			);
 		} else {
-			const next = list_step({ length: enabled.length, index, key: event.key, loop: "through-owner" });
+			const loop = options.compositeElementInFocusOrder ? "through-owner" : "around";
+			const next = list_step({ length: enabled.length, index, key: event.key, loop });
 			if (next === -1) active.set(null, false);
 			else if (next !== undefined) move(enabled[next]);
 		}
@@ -318,14 +333,13 @@ export function createCombobox(initial: ComboboxOptions) {
 		options.setValue?.(text);
 		if (composing) return;
 		if (settings.showOnChange) request(true);
-		if (settings.autoSelect) {
-			autoSelectArmed = true;
-			queueMicrotask(() => {
-				if (autoSelectArmed && open) active.set(enabledItems()[0] ?? null, true);
-			});
-		} else {
-			active.set(null, false);
-		}
+		autoSelectArmed = settings.autoSelect;
+		if (!autoSelectArmed) active.set(null, false);
+		queueMicrotask(() => {
+			// The caller can turn autoSelect on or off for the new text. Its update ran before this.
+			autoSelectArmed = settings.autoSelect;
+			active.set((autoSelectArmed && open && enabledItems()[0]) || null, true);
+		});
 	}
 
 	// #endregion keys

@@ -4,8 +4,9 @@
  * - `through-owner`: after the last item comes "no active item", and then the first item again. The
  *   owner is the element that keeps DOM focus, such as a combobox input. Ariakit's combobox does this,
  *   so the user can get back to the typed text.
+ * - `around`: after the last item comes the first one.
  */
-export type ListLoop = "none" | "through-owner";
+export type ListLoop = "none" | "through-owner" | "around";
 
 export type ListStepKey = "ArrowDown" | "ArrowUp" | "Home" | "End";
 
@@ -26,10 +27,12 @@ export function list_step(args: { length: number; index: number; key: ListStepKe
 		case "ArrowDown":
 			if (index === -1) return 0;
 			if (index < length - 1) return index + 1;
+			if (loop === "around") return 0;
 			return loop === "through-owner" ? -1 : undefined;
 		case "ArrowUp":
 			if (index === -1) return length - 1;
 			if (index > 0) return index - 1;
+			if (loop === "around") return length - 1;
 			return loop === "through-owner" ? -1 : undefined;
 	}
 }

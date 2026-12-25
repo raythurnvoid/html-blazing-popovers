@@ -1,7 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+// The `svelte-*` projects run this file against the Svelte stories, which have the same names.
+const is_svelte = () => test.info().project.name.startsWith("svelte-");
+
 async function openStory(page: Page, id: string) {
-	await page.goto(`/iframe.html?id=combobox--${id}&viewMode=story`);
+	await page.goto(`/iframe.html?id=${is_svelte() ? "svelte-" : ""}combobox--${id}&viewMode=story`);
 	// Some stories render their widget only inside a closed dialog, so wait for any rendered child.
 	await expect(page.locator("#storybook-root > *").first()).toBeAttached();
 }
@@ -119,6 +122,38 @@ test("arrows skip a disabled option", async ({ page }) => {
 	expect(await active(page)).toBe("Grape");
 });
 
+test("compositeElementInFocusOrder={false}: the arrows go from one end of the list to the other", async ({ page }) => {
+	await openStory(page, "suggestions");
+	await input(page, "Guests").pressSequentially("e");
+	await expect.poll(() => active(page)).toBe("ann@example.com");
+	await page.keyboard.press("ArrowUp");
+	expect(await active(page)).toBe("eve@example.com");
+	await page.keyboard.press("ArrowDown");
+	expect(await active(page)).toBe("ann@example.com");
+});
+
+test("autoSelect follows the text, also when the parent opens the list later", async ({ page }) => {
+	await openStory(page, "suggestions");
+	await input(page, "Guests").pressSequentially("ben@example.co");
+	await expect.poll(() => active(page)).toBe("ben@example.com");
+	// The story turns autoSelect off for this text, and on again for the next one.
+	await page.keyboard.press("m");
+	await expect.poll(() => active(page)).toBeNull();
+	await expect(option(page, "ben@example.com")).toBeVisible();
+	await page.keyboard.press("Backspace");
+	await expect.poll(() => active(page)).toBe("ben@example.com");
+});
+
+test("an option with data-autofocus is active when the list opens without typing", async ({ page }) => {
+	await openStory(page, "suggestions");
+	await input(page, "Guests").pressSequentially("e");
+	await expect.poll(() => active(page)).toBe("ann@example.com");
+	await page.keyboard.press("Escape");
+	await expect(listbox(page, "People")).toBeHidden();
+	await page.keyboard.press("ArrowDown");
+	await expect.poll(() => active(page)).toBe("ben@example.com");
+});
+
 test("Home and End stay in the text", async ({ page }) => {
 	await openStory(page, "basic");
 	await input(page, "Fruit").click();
@@ -218,6 +253,7 @@ test("Escape closes the list first and keeps the text; a second Escape does noth
 
 for (const story of ["in-dialog", "in-ariakit-dialog"]) {
 	test(`inside a modal dialog (${story}), the first Escape closes the list and the dialog stays`, async ({ page }) => {
+		test.skip(is_svelte() && story === "in-ariakit-dialog", "Ariakit is a React library.");
 		await openStory(page, story);
 		await page.getByRole("button", { name: "Open dialog" }).click();
 		const dialog = page.getByRole("dialog", { name: "Search dialog" });
@@ -354,6 +390,7 @@ test("the list follows the input when a scroll container scrolls", async ({ page
 });
 
 test("placement and gap match Ariakit's combobox popover", async ({ page }) => {
+	test.skip(is_svelte(), "Ariakit is a React library. The Svelte combobox has the same CSS and attributes.");
 	await openStory(page, "ariakit-parity");
 	for (const cell of await page.locator(".story-parity-cell").all()) {
 		const key = await cell.getAttribute("data-cell");

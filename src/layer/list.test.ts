@@ -24,6 +24,12 @@ describe("list_step", () => {
 		expect(list_step({ length: 4, index: -1, key: "ArrowUp", loop: "through-owner" })).toBe(3);
 	});
 
+	test("around, the ends lead to each other", () => {
+		expect(list_step({ length: 4, index: 3, key: "ArrowDown", loop: "around" })).toBe(0);
+		expect(list_step({ length: 4, index: 0, key: "ArrowUp", loop: "around" })).toBe(3);
+		expect(list_step({ length: 4, index: -1, key: "ArrowUp", loop: "around" })).toBe(3);
+	});
+
 	test("an empty list never moves", () => {
 		expect(list_step({ length: 0, index: -1, key: "ArrowDown", loop: "through-owner" })).toBeUndefined();
 		expect(list_step({ length: 0, index: -1, key: "Home", loop: "none" })).toBeUndefined();

@@ -3,7 +3,7 @@ import { anchor_rect_place, type AnchorRect } from "../layer/anchor-rect.ts";
 import { focus_first_in, focus_is_focusable, focus_last_in } from "../layer/focus.ts";
 import { layer_stack_add } from "../layer/layer-stack.ts";
 import { modal_watch } from "../layer/modal.ts";
-import { outside_add } from "../layer/outside.ts";
+import { outside_add, outside_watch } from "../layer/outside.ts";
 import type { Placement } from "../layer/placement.ts";
 
 export type PopoverOptions = {
@@ -61,6 +61,7 @@ export function createPopover(initial: PopoverOptions) {
 		anchor: HTMLElement;
 		positioner: HTMLElement;
 		underModal: () => boolean;
+		underLayer: () => boolean;
 		hide: () => void;
 	} | null = null;
 	const listeners = new Set<() => void>();
@@ -174,6 +175,7 @@ export function createPopover(initial: PopoverOptions) {
 				anchor: shownAnchor,
 				positioner: shownPositioner,
 				underModal: modal_watch(doc),
+				underLayer: outside_watch(doc),
 				hide: () => {
 					win.cancelAnimationFrame(frame);
 					content?.removeAttribute("data-enter");
@@ -296,6 +298,15 @@ export function createPopover(initial: PopoverOptions) {
 		handleKeyDown(event: KeyboardEvent) {
 			if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || covered()) return;
 			if (closeOnEscape(event)) event.preventDefault();
+		},
+		/**
+		 * A press on the backdrop closes the popover. While a list or another layer inside it is open, the
+		 * press closes only that one.
+		 */
+		handleBackdropMouseDown(event: MouseEvent) {
+			// The press must not take the focus away again.
+			event.preventDefault();
+			if (!shown?.underLayer()) request(false, "toggle");
 		},
 		/**
 		 * Register the disclosure node. A popover has one disclosure.

@@ -14,6 +14,9 @@ type Outside = {
 	close: (reason: "outside" | "focus") => void;
 };
 
+// The layers that close on a press outside, for each document.
+const open_layers = new WeakMap<Document, Set<Outside>>();
+
 /**
  * Whether `target` is inside an element whose `aria-controls` names one of `ids`. Ariakit counts such
  * an element as part of the layer, so focus or a click on it (a filter button next to a search box)
@@ -32,6 +35,9 @@ export function outside_controls(target: EventTarget | null, ids: Array<string |
  * ignored too. A right click outside and focus that moves outside also close it.
  */
 export function outside_add(doc: Document, outside: Outside) {
+	const layers = open_layers.get(doc) ?? new Set();
+	open_layers.set(doc, layers.add(outside));
+
 	let pressedOutside: boolean | null = null;
 	const onPointerDown = (event: Event) => {
 		pressedOutside = !outside.covered() && !outside.inside(event.target);
@@ -57,9 +63,19 @@ export function outside_add(doc: Document, outside: Outside) {
 	doc.addEventListener("focusin", onFocusIn);
 
 	return () => {
+		layers.delete(outside);
 		doc.removeEventListener("pointerdown", onPointerDown, true);
 		doc.removeEventListener("click", onClick, true);
 		doc.removeEventListener("contextmenu", onContextMenu, true);
 		doc.removeEventListener("focusin", onFocusIn);
 	};
+}
+
+/**
+ * Call it when a layer with a backdrop opens. The returned function is true while a layer that opened later,
+ * such as the list of a select inside it, closes on a press outside. The backdrop leaves the press to that layer.
+ */
+export function outside_watch(doc: Document) {
+	const before = new Set(open_layers.get(doc));
+	return () => [...(open_layers.get(doc) ?? [])].some((layer) => !before.has(layer));
 }

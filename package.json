@@ -26,6 +26,14 @@
 		"./svelte/menu": {
 			"svelte": "./src/svelte/menu/menu.ts",
 			"default": "./src/svelte/menu/menu.ts"
+		},
+		"./svelte/select": {
+			"svelte": "./src/svelte/select/select.ts",
+			"default": "./src/svelte/select/select.ts"
+		},
+		"./svelte/combobox": {
+			"svelte": "./src/svelte/combobox/combobox.ts",
+			"default": "./src/svelte/combobox/combobox.ts"
 		}
 	},
 	"scripts": {

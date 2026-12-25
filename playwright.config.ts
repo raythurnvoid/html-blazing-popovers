@@ -16,7 +16,14 @@ export default defineConfig({
 			// The Svelte components run the same specs, plus their own.
 			{
 				name: `svelte-${browserName}`,
-				testMatch: ["tooltip.spec.ts", "popover.spec.ts", "menu.spec.ts", "svelte-*"],
+				testMatch: [
+					"tooltip.spec.ts",
+					"popover.spec.ts",
+					"menu.spec.ts",
+					"select.spec.ts",
+					"combobox.spec.ts",
+					"svelte-*",
+				],
 				use: { browserName },
 			},
 		]),

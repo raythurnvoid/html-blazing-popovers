@@ -19,6 +19,8 @@ export default async function warmUp(config: FullConfig) {
 		"svelte-tooltip--hover-delay",
 		"svelte-popover--basic",
 		"svelte-menu--basic",
+		"svelte-select--basic",
+		"svelte-combobox--basic",
 		"hovercard--basic",
 		"select--basic",
 		"combobox--basic",

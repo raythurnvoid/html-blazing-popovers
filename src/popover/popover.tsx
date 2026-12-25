@@ -306,11 +306,7 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 				<div
 					className={"np-Backdrop" satisfies Popover_ClassNames}
 					aria-hidden="true"
-					onMouseDown={(event) => {
-						// The press must not take the focus away again.
-						event.preventDefault();
-						popover.request(false, "toggle");
-					}}
+					onMouseDown={(event) => popover.handleBackdropMouseDown(event.nativeEvent)}
 				/>
 			)}
 			{modal && (

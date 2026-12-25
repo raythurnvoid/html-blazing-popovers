@@ -1,7 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+// The `svelte-*` projects run this file against the Svelte stories, which have the same names.
+const is_svelte = () => test.info().project.name.startsWith("svelte-");
+
 async function openStory(page: Page, id: string) {
-	await page.goto(`/iframe.html?id=select--${id}&viewMode=story`);
+	await page.goto(`/iframe.html?id=${is_svelte() ? "svelte-" : ""}select--${id}&viewMode=story`);
 	// Some stories render their widget only inside a closed dialog, so wait for any rendered child.
 	await expect(page.locator("#storybook-root > *").first()).toBeAttached();
 }
@@ -579,6 +582,7 @@ for (const story of ["in-dialog", "in-ariakit-dialog"]) {
 		page,
 		browserName,
 	}) => {
+		test.skip(is_svelte() && story === "in-ariakit-dialog", "Ariakit is a React library.");
 		await openStory(page, story);
 		await page.getByRole("button", { name: "Open dialog" }).click();
 		const dialog = page.getByRole("dialog", { name: "Settings" });
@@ -601,6 +605,25 @@ for (const story of ["in-dialog", "in-ariakit-dialog"]) {
 		await expect(dialog).toBeHidden();
 	});
 }
+
+test("inside a modal popover, a press outside or Escape closes the list first, and focus goes back", async ({
+	page,
+}) => {
+	await openStory(page, "in-modal-popover");
+	await page.getByRole("button", { name: "Open card" }).click();
+	const card = page.getByRole("dialog", { name: "Card" });
+	const mode = card.getByRole("combobox", { name: "Mode" });
+	for (const close of [() => page.mouse.click(700, 600), () => page.keyboard.press("Escape")]) {
+		await mode.click();
+		await expect(listbox(page, "Mode")).toBeFocused();
+		await close();
+		await expect(listbox(page, "Mode")).toBeHidden();
+		await expect(card).toBeVisible();
+		await expect(mode).toBeFocused();
+	}
+	await page.mouse.click(700, 600);
+	await expect(card).toBeHidden();
+});
 // #endregion layers
 
 // #region placement
@@ -630,6 +653,7 @@ test("a select with no trigger gives focus back to what had it before it opened"
 });
 
 test("placement, gap, and width match Ariakit's select, with and without sameWidth", async ({ page }) => {
+	test.skip(is_svelte(), "Ariakit is a React library. The Svelte select has the same CSS and attributes.");
 	await openStory(page, "ariakit-parity");
 	for (const cell of await page.locator(".story-parity-cell").all()) {
 		const key = await cell.getAttribute("data-cell");

@@ -22,6 +22,7 @@ import {
 	type SelectPopoverProps,
 	type SelectProviderProps,
 } from "./select.tsx";
+import { Popover, PopoverDisclosure, PopoverProvider } from "../popover/popover.tsx";
 import { Tooltip, TooltipAnchor, TooltipProvider } from "../tooltip/tooltip.tsx";
 import "./select.stories.css";
 
@@ -555,6 +556,17 @@ export const InDialog: Story = {
 			</div>
 		);
 	},
+};
+
+export const InModalPopover: Story = {
+	render: () => (
+		<PopoverProvider placement="bottom-start">
+			<PopoverDisclosure>Open card</PopoverDisclosure>
+			<Popover modal gutter={4} aria-label="Card" className="story-dialog">
+				<ModeSelect />
+			</Popover>
+		</PopoverProvider>
+	),
 };
 
 export const InAriakitDialog: Story = {

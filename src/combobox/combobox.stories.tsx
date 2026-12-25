@@ -128,6 +128,50 @@ export const Inline: Story = {
 		);
 	},
 };
+
+const PEOPLE = ["ann@example.com", "ben@example.com", "eve@example.com"];
+
+export const Suggestions: Story = {
+	render: function Render() {
+		const [text, setText] = useState("");
+		const [open, setOpen] = useState(false);
+		const [people, setPeople] = useState<string[]>([]);
+		const found = people.filter((person) => person.includes(text));
+
+		// The people load after the first key, so the list opens later than the text changes.
+		const handleText = (value: string) => {
+			setText(value);
+			if (people.length === 0) setTimeout(() => setPeople(PEOPLE), 50);
+		};
+
+		return (
+			<div className="story-row">
+				<ComboboxProvider
+					value={text}
+					setValue={handleText}
+					open={open && found.length > 0}
+					setOpen={setOpen}
+					compositeElementInFocusOrder={false}
+				>
+					{/* A whole address is not a search, so Enter then takes the typed text. */}
+					<Combobox className="story-input" aria-label="Guests" autoSelect={!text.endsWith(".com")} />
+					<ComboboxPopover className="story-Combobox" gutter={4} aria-label="People">
+						{found.map((person) => (
+							<ComboboxItem
+								key={person}
+								value={person}
+								className="story-option"
+								data-autofocus={person === "ben@example.com" || undefined}
+							>
+								{person}
+							</ComboboxItem>
+						))}
+					</ComboboxPopover>
+				</ComboboxProvider>
+			</div>
+		);
+	},
+};
 // #endregion basics
 
 // #region app like
