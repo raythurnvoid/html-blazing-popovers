@@ -81,14 +81,16 @@ A pending show timer must survive a rerender. Pointer move must not restart it. 
 
 StrictMode detaches and attaches refs. `setPositioner(null)` syncs in a microtask, so a ref swap does not hide and show the tooltip. The e2e test "StrictMode hover opens one tooltip" checks that `beforetoggle` fires only open and closed.
 
-## Svelte tooltip
+## Svelte
 
-`src/svelte/tooltip/` has one component file per part, because a `.svelte` file holds one component. `tooltip.ts` is the module that the package exports. The components only bind the shared files to Svelte: `createSubscriber` does the job of `useSyncExternalStore`, and attachments do the job of refs. `TooltipAnchor` calls the caller's handlers from its own listeners, because Svelte runs a delegated handler of the caller after them. Only `onkeydown` is a prop, so a parent's `preventDefault()` still counts.
+`src/svelte/tooltip/`, `popover/`, and `menu/` have one component file per part, because a `.svelte` file holds one component. `tooltip.ts`, `popover.ts`, and `menu.ts` are the modules that the package exports. The components only bind the shared files to Svelte: `createSubscriber` does the job of `useSyncExternalStore` (`snapshot_reader` in `svelte-utils.ts`), and attachments do the job of refs. `TooltipAnchor` calls the caller's handlers from its own listeners, because Svelte runs a delegated handler of the caller after them. Only `onkeydown` is a prop, so a parent's `preventDefault()` still counts.
 
 - Call the controller inside `untrack` in an effect. `configure()` can call a caller's `setOpen`, and the effect must not depend on what that reads.
 - Do not call a variable `props` or `state` in a file that uses `$props` or `$state`. Svelte then reads the rune as a store.
 - `tooltip-attachment.ts` is the short form. Do not use runes there: Vite's dependency optimizer cannot read types in a `.svelte.ts` file of a package, so an app's dev server would not start. When a text changes, Svelte runs the cleanup and the attachment again. The tooltip is kept per element and released in a microtask, so an open one stays open.
-- Prop types are in `tooltip-types.ts`, because `tsc` cannot read types from a `.svelte` file.
+- Prop types are in `*-types.ts` files, because `tsc` cannot read types from a `.svelte` file.
+- `configureContent()` is the one call that is not in `untrack`: it calls `getAnchorRect()`, and the effect must run again when what that reads changes.
+- When Svelte removes a component, its elements leave the page first, and focus falls back to the body. Then the attachments and the effects clean up, children first. So `destroy({ focus: true })` gives focus back with no content and no positioner. React must not pass it: StrictMode and Fast Refresh run the same cleanup.
 
 ## Popover
 
@@ -102,6 +104,10 @@ The shared render merge (`merge_render_props` and `render_element`) and the Safa
 
 Outside rules follow Ariakit's `useHideOnInteractOutside`. "Inside" means the trigger or the positioner. A nested popover or a tooltip inside is a DOM child of the positioner, even though it shows in the top layer. A click closes only when the recorded press also started outside. A right click or a focus move outside closes too. An outside click or right click sets the close reason `"outside"`, and then focus is not restored. While an ancestor of the positioner has `inert` (an Ariakit modal above it), `covered()` turns off the outside rules and Escape, and CSS hides the positioner. `covered()` also needs a visible anchor: an app region turned off with `hidden` and `inert` hides the anchor, and that is not a modal, so the outside rules and Escape still work there (story `InertContainer`). Ariakit gets the same result from its DOM snapshot: nodes added after the popover opened do not count as outside. The native popover does not sit next to the modal portal, so it cannot copy that rule.
 
+`Popover` passes `modal`, `hideOnEscape`, and `getAnchorRect` through `configureContent()`, before the provider calls `configure()`. A `modal` popover adds no outside listeners. Its `np-Backdrop` asks to close with the reason `"outside"`, and two guards (`np-PopoverGuard`) and the `tab` handler of the layer stack keep Tab inside. A native modal dialog marks nothing with `inert`, so `modal_watch` (`src/layer/modal.ts`) finds one that opened later, only for `modal` layers. `getAnchorRect` puts an element over the rect (`src/layer/anchor-rect.ts`), and CSS places the popover beside it.
+
+`slide` is `src/layer/slide.css`, shared with the menu. The positioner reaches from the aligned edge to the viewport edge, and the content grows past the aligned edge when it is longer. It needs no measuring. An open popover keeps its side while that side has room, also when its anchor moves. It picks the side again after a close that the browser painted.
+
 Focus restore runs in `applyOpen(false)`, before the popover hides. It skips an `"outside"` close and a close where focus already sits on a focusable element outside the popover. Focus on show runs in a microtask after `showPopover`, and it leaves focus alone when it is already inside the content.
 
 `overflowPadding` (default 8, like Ariakit) is a margin on the positioner across the side it opens on: both edges for a centered popover, the far edge for start and end. The browser keeps the margin box inside the viewport when it shifts a centered popover, and a flip fallback mirrors the margins. Do not measure the viewport for it.
@@ -112,11 +118,13 @@ There is no "close the layers inside" step. When the parent hides, a tooltip ins
 
 ## Menu
 
-`src/menu/menu.tsx` has the regions `context`, `provider`, `button`, `menu`, `item`, `checkbox item`, `radio item`, `group`, `group label`, and `context menu trigger`. `menu.css` has the regions `menu`, `item`, and `context menu trigger`, one per owner, like `tooltip.css`. `src/menu/menu-controller.ts` makes one controller per menu level, with the regions `items`, `submenus`, `show`, `keys`, and `pointer`. A `MenuProvider` inside a `Menu` makes a submenu level, and the submenu gets the parent controller. The grace polygon is in `menu-grace.ts`. The typeahead rule (`src/layer/typeahead.ts`) and the list core (`src/layer/list.ts`: items, the active item, the key steps, the page step) are shared with the select and the combobox. Each pure helper has unit tests next to it.
+`src/menu/menu.tsx` has the regions `context`, `provider`, `button`, `menu`, `item`, `checkbox item`, `radio item`, `group`, `group label`, and `context menu trigger`. `menu.css` has the regions `menu` and `item`, one per owner, like `tooltip.css`. `src/menu/menu-controller.ts` makes one controller per menu level, with the regions `items`, `submenus`, `show`, `keys`, and `pointer`. A `MenuProvider` inside a `Menu` makes a submenu level, and the submenu gets the parent controller. The grace polygon is in `menu-grace.ts`. The typeahead rule (`src/layer/typeahead.ts`) and the list core (`src/layer/list.ts`: items, the active item, the key steps, the page step) are shared with the select and the combobox. Each pure helper has unit tests next to it.
 
 Only `Menu` subscribes. The controller writes the button's `aria-expanded` and `aria-controls`, the content's `aria-activedescendant`, and the item's `data-active-item` straight to the DOM. The button and the items never render on open, close, hover, or a key.
 
-Focus is virtual, like Ariakit: DOM focus stays on `role="menu"`, and every key goes to that level's `handleKeyDown`. A text field inside a menu keeps focus and its own keys; only Escape still closes the menu from it. `levelTextField` finds the field only inside this level, so an editor root around the whole menu and a checkbox input do not count. A submenu that closes moves focus to its parent only when focus was inside it, so a text field in the parent keeps focus. Tab closes the root after the browser moves focus, unless focus stayed in the menu. The outside check alone misses it, because Chromium and WebKit can Tab into a button inside the context trigger row, and that row counts as inside. Enter clicks the active item on keydown, and Space on keyup. `handleMouseDown` prevents focus moves inside the level, except in text fields. Handlers filter by level with `target.closest('[role="menu"]') === content`, because a submenu is a DOM and React child of its parent menu.
+The rules of the button, an item click, and the context menu trigger are in `src/menu/menu-events.ts`, shared by React and Svelte.
+
+Focus is virtual, like Ariakit: DOM focus stays on `role="menu"`, and every key goes to that level's `handleKeyDown`. With `virtualFocus={false}`, `focusLevel` gives focus to the active item instead, and the keys bubble up. A text field inside a menu keeps focus and its own keys; only Escape still closes the menu from it. `levelTextField` finds the field only inside this level, so an editor root around the whole menu and a checkbox input do not count. A submenu that closes moves focus to its parent only when focus was inside it, so a text field in the parent keeps focus. Tab closes the root after the browser moves focus, unless focus stayed in the menu. The outside check alone misses it, because Chromium and WebKit can Tab into a button inside the context trigger row, and that row counts as inside. Enter clicks the active item on keydown, and Space on keyup. `handleMouseDown` prevents focus moves inside the level, except in text fields. Handlers filter by level with `target.closest('[role="menu"]') === content`, because a submenu is a DOM and React child of its parent menu.
 
 Levels:
 
@@ -135,7 +143,7 @@ Hover and the grace area:
 
 Context menu:
 
-- `openAt(trigger, at)` anchors to a 0×0 `position: fixed` span (`np-MenuPoint`) in `body`, so a transformed row cannot move it. A second `openAt` moves the anchor name without hiding the menu. A key open (`at` null) anchors to the focused element inside the trigger.
+- `openAt(trigger, at)` anchors to a 0×0 `position: fixed` span (`np-MenuPoint`, from `anchor_rect_place`) in `body`, so a transformed row cannot move it. A second `openAt` moves the anchor name without hiding the menu. A key open (`at` null) anchors to the focused element inside the trigger.
 - Chromium sends a `contextmenu` event with `button` -1 after Shift+F10 and the ContextMenu key. The trigger treats it as a key open. The menu content prevents it, so the browser menu does not open on top of ours.
 - A provider with a `ContextMenuTrigger` closes on window blur.
 - `writeAria` names the menu from the element that opened it: the trigger when it has an id, else the button. Ariakit does the same through its disclosure element.
@@ -186,7 +194,7 @@ Test timing with `page.clock` and `pauseClock` in `e2e/menu.spec.ts`: install th
 
 ## Out of scope
 
-Do not implement `store`, a `virtualFocus` prop (menus, selects, and comboboxes always use virtual focus), `getAnchorRect`, `updatePosition`, `setValueOnMove`, `moveOnKeyDown`, or virtual refs. Do not measure the arrow position in JavaScript; keep it in CSS.
+Do not implement `store`, a `virtualFocus` prop on the select or the combobox (they always use virtual focus), `updatePosition`, `setValueOnMove`, `moveOnKeyDown`, or virtual refs. Do not measure the arrow position in JavaScript; keep it in CSS.
 
 Do not copy Fluent's scroll measurement observer. Do not vendor the Fluent repo.
 
@@ -208,7 +216,7 @@ vp env exec pnpm exec playwright test
 
 Storybook runs the React Compiler, like the t3-chat app. Check compiled output when a render bug looks impossible: fetch `/src/tooltip/tooltip.tsx` from the Storybook server and read the `_c(...)` cache blocks.
 
-`playwright test` runs Chromium, WebKit, and Firefox, and the `svelte-*` projects for the Svelte tooltip. Add `--project=chromium --project=svelte-chromium` for a quick run. A test that hits a known browser gap uses `test.skip(browserName === ..., reason)` and the gap goes in the README "Browser notes". Skip the test or split out the failing part; never loosen an assertion for one browser.
+`playwright test` runs Chromium, WebKit, and Firefox, and the `svelte-*` projects for the Svelte components. Add `--project=chromium --project=svelte-chromium` for a quick run. A test that hits a known browser gap uses `test.skip(browserName === ..., reason)` and the gap goes in the README "Browser notes". Skip the test or split out the failing part; never loosen an assertion for one browser.
 
 `storybook build` uses `cssMinify: "esbuild"`, because lightningcss cannot parse `@container anchored(...)` yet. Keep that until lightningcss ships it.
 

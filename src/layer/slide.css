@@ -1,0 +1,115 @@
+/* The `slide` option of a popover or a menu with a -start or -end placement. The positioner reaches from
+   the aligned edge of the anchor to the edge of the viewport. The content sits at the aligned edge. When
+   it is longer than the positioner, it grows past the aligned edge, so it stays in the viewport.
+
+   The rules have the weight of one class, so they win over the positioner's own rules in this layer. */
+@layer native_popovers {
+	/* #region slide */
+	/* Neither side has room: stay at the edge of the asked side, over the anchor. */
+	@position-try --np-Slide-top {
+		inset-block: 0 auto;
+		margin-block: var(--np-Slide-padding);
+	}
+
+	@position-try --np-Slide-bottom {
+		inset-block: auto 0;
+		margin-block: var(--np-Slide-padding);
+	}
+
+	@position-try --np-Slide-left {
+		inset-inline: 0 auto;
+		margin-inline: var(--np-Slide-padding);
+	}
+
+	@position-try --np-Slide-right {
+		inset-inline: auto 0;
+		margin-inline: var(--np-Slide-padding);
+	}
+
+	.np-Slide {
+		/* The insets below place it. `clamp()` also holds an anchor that is partly outside the viewport. */
+		--np-Slide-aligned: clamp(var(--np-Slide-padding), anchor(inside), 100% - var(--np-Slide-padding));
+
+		position-area: none;
+	}
+
+	.np-Slide:where(:popover-open) {
+		display: flex;
+	}
+
+	.np-Slide > :where(.np-Popover, .np-Menu) {
+		flex: none;
+	}
+
+	/* The side. */
+	.np-Slide:where([data-side="top"]) {
+		inset-block: 0 anchor(outside);
+		align-self: end;
+		position-try-fallbacks: flip-block, --np-Slide-top;
+	}
+
+	.np-Slide:where([data-side="bottom"]) {
+		inset-block: anchor(outside) 0;
+		align-self: start;
+		position-try-fallbacks: flip-block, --np-Slide-bottom;
+	}
+
+	.np-Slide:where([data-side="left"]) {
+		inset-inline: 0 anchor(outside);
+		justify-self: end;
+		position-try-fallbacks: flip-inline, --np-Slide-left;
+	}
+
+	.np-Slide:where([data-side="right"]) {
+		inset-inline: anchor(outside) 0;
+		justify-self: start;
+		position-try-fallbacks: flip-inline, --np-Slide-right;
+	}
+
+	/* The alignment. The margin on the far edge is the overflow padding, from popover.css or menu.css. */
+	.np-Slide:where([data-side="top"], [data-side="bottom"]) {
+		width: auto;
+	}
+
+	.np-Slide:where([data-side="left"], [data-side="right"]) {
+		height: auto;
+		flex-direction: column;
+	}
+
+	.np-Slide:where([data-align="start"]) {
+		justify-content: flex-end;
+	}
+
+	.np-Slide:where(:is([data-side="top"], [data-side="bottom"])[data-align="start"]) {
+		inset-inline: var(--np-Slide-aligned) 0;
+	}
+
+	.np-Slide:where(:is([data-side="top"], [data-side="bottom"])[data-align="end"]) {
+		inset-inline: 0 var(--np-Slide-aligned);
+	}
+
+	.np-Slide:where(:is([data-side="left"], [data-side="right"])[data-align="start"]) {
+		inset-block: var(--np-Slide-aligned) 0;
+	}
+
+	.np-Slide:where(:is([data-side="left"], [data-side="right"])[data-align="end"]) {
+		inset-block: 0 var(--np-Slide-aligned);
+	}
+
+	.np-Slide:where(:is([data-side="top"], [data-side="bottom"])[data-align="start"]) > :where(.np-Popover, .np-Menu) {
+		margin-inline-end: auto;
+	}
+
+	.np-Slide:where(:is([data-side="top"], [data-side="bottom"])[data-align="end"]) > :where(.np-Popover, .np-Menu) {
+		margin-inline-start: auto;
+	}
+
+	.np-Slide:where(:is([data-side="left"], [data-side="right"])[data-align="start"]) > :where(.np-Popover, .np-Menu) {
+		margin-block-end: auto;
+	}
+
+	.np-Slide:where(:is([data-side="left"], [data-side="right"])[data-align="end"]) > :where(.np-Popover, .np-Menu) {
+		margin-block-start: auto;
+	}
+	/* #endregion slide */
+}

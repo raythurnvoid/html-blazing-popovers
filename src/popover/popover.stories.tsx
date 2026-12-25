@@ -7,7 +7,14 @@ import {
 } from "@ariakit/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { StrictMode, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from "react";
-import { Popover, PopoverDisclosure, PopoverDismiss, PopoverProvider, type PopoverProviderProps } from "./popover.tsx";
+import {
+	Popover,
+	PopoverDisclosure,
+	PopoverDismiss,
+	PopoverProvider,
+	type PopoverProps,
+	type PopoverProviderProps,
+} from "./popover.tsx";
 import { Tooltip, TooltipAnchor, TooltipProvider } from "../tooltip/tooltip.tsx";
 import { PLACEMENTS } from "../layer/placement.ts";
 import "./popover.stories.css";
@@ -26,13 +33,14 @@ type Pop_Props = Omit<PopoverProviderProps, "children"> & {
 	gutter?: number;
 	overflowPadding?: number;
 	unmountOnHide?: boolean;
+	hideOnEscape?: PopoverProps["hideOnEscape"];
 };
 
 /**
  * One button with one popover, the shape most stories need.
  */
 function Pop(props: Pop_Props) {
-	const { label, children, gutter = 4, overflowPadding, unmountOnHide, ...provider } = props;
+	const { label, children, gutter = 4, overflowPadding, unmountOnHide, hideOnEscape, ...provider } = props;
 
 	return (
 		<PopoverProvider {...provider}>
@@ -42,6 +50,7 @@ function Pop(props: Pop_Props) {
 				gutter={gutter}
 				overflowPadding={overflowPadding}
 				unmountOnHide={unmountOnHide}
+				hideOnEscape={hideOnEscape}
 				aria-label={label}
 			>
 				{children}
@@ -353,9 +362,114 @@ export const OverflowPadding: Story = {
 		</>
 	),
 };
+
+export const Slide: Story = {
+	parameters: { layout: "fullscreen" },
+	render: () => (
+		<>
+			{(["right-start", "right-end", "bottom-start"] as const).map((placement) => (
+				<PopoverProvider key={placement} placement={placement}>
+					<PopoverDisclosure className="story-corner story-slide-trigger">{placement}</PopoverDisclosure>
+					<Popover className="story-Popover story-slide" gutter={8} slide aria-label={placement}>
+						Slides
+					</Popover>
+				</PopoverProvider>
+			))}
+		</>
+	),
+};
+
+export const AnchorRect: Story = {
+	render: function Render() {
+		const [rect, setRect] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+
+		return (
+			<div className="story-row">
+				<button type="button" onClick={() => setRect({ x: 100, y: 100, width: 40, height: 20 })}>
+					Place A
+				</button>
+				<button type="button" onClick={() => setRect({ x: 300, y: 200, width: 0, height: 0 })}>
+					Place B
+				</button>
+				<PopoverProvider
+					placement="right-start"
+					open={rect !== null}
+					setOpen={(open) => {
+						if (!open) setRect(null);
+					}}
+				>
+					<Popover className="story-Popover" gutter={8} aria-label="Place" getAnchorRect={() => rect}>
+						<button type="button" data-testid="action">
+							Action
+						</button>
+					</Popover>
+				</PopoverProvider>
+			</div>
+		);
+	},
+};
 // #endregion placement
 
 // #region layers
+export const Modal: Story = {
+	render: function Render() {
+		const dialog = useRef<HTMLDialogElement>(null);
+		const [presses, setPresses] = useState(0);
+
+		return (
+			<div className="story-row">
+				<button type="button" onClick={() => setPresses((value) => value + 1)}>
+					Outside
+				</button>
+				<output data-testid="presses">{presses}</output>
+				<PopoverProvider>
+					<PopoverDisclosure>Event</PopoverDisclosure>
+					<Popover className="story-Popover" gutter={4} modal aria-label="Event">
+						<p>Details</p>
+						<button type="button">Edit</button>
+						<button type="button" onClick={() => dialog.current?.showModal()}>
+							Send
+						</button>
+						<button type="button">Delete</button>
+					</Popover>
+				</PopoverProvider>
+				<dialog ref={dialog} aria-label="Send updates?">
+					<button type="button" onClick={() => dialog.current?.close()}>
+						Cancel
+					</button>
+				</dialog>
+			</div>
+		);
+	},
+};
+
+export const HideOnEscape: Story = {
+	render: function Render() {
+		const [asking, setAsking] = useState(false);
+
+		return (
+			<div className="story-row">
+				<Pop
+					label="Invite"
+					hideOnEscape={() => {
+						if (!asking) return true;
+						setAsking(false);
+						return false;
+					}}
+				>
+					<button type="button" onClick={() => setAsking(true)}>
+						Accept
+					</button>
+					{asking && <p>This event or all events?</p>}
+				</Pop>
+				<Pop label="Never" hideOnEscape={false}>
+					<button type="button">Stay</button>
+				</Pop>
+			</div>
+		);
+	},
+};
+
 export const TooltipInside: Story = {
 	render: () => (
 		<div className="story-row">

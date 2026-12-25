@@ -1,0 +1,13 @@
+@layer native_popovers {
+	/* #region backdrop */
+	/* The backdrop of a `modal` popover or menu. It is an element, because the browser never gives the
+	   pointer to the ::backdrop of a popover. It fills the viewport under the content. */
+	:where(.np-Backdrop) {
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+
+		pointer-events: auto;
+	}
+	/* #endregion backdrop */
+}

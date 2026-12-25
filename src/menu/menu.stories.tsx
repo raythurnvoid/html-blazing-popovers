@@ -638,6 +638,76 @@ export const ContextMenu: Story = {
 };
 // #endregion context menu
 
+// #region modal
+export const Modal: Story = {
+	parameters: { layout: "fullscreen" },
+	render: function Render() {
+		const [log, add] = useLog();
+		const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+		const [picked, setPicked] = useState("Purple");
+
+		// Swatches that take focus themselves, in a menu at the pointer.
+		return (
+			<>
+				{log}
+				<div className="story-tree">
+					{["First", "Second"].map((name) => (
+						<button
+							key={name}
+							type="button"
+							onClick={() => add(`click ${name}`)}
+							onContextMenu={(event) => {
+								event.preventDefault();
+								add(`menu ${name}`);
+								setAt({ x: event.clientX, y: event.clientY });
+							}}
+						>
+							{name}
+						</button>
+					))}
+				</div>
+				<MenuProvider
+					placement="right-start"
+					orientation="both"
+					virtualFocus={false}
+					open={at !== null}
+					setOpen={(open) => {
+						if (!open) setAt(null);
+					}}
+				>
+					<Menu className="story-Menu" modal slide aria-label="Colors" getAnchorRect={() => at}>
+						{STORY_COLORS.map((name) => (
+							<MenuItemRadio
+								key={name}
+								className="story-MenuItem"
+								checked={picked === name}
+								hideOnClick
+								data-autofocus={picked === name}
+								onClick={() => {
+									add(name);
+									setPicked(name);
+								}}
+								render={<button type="button" />}
+							>
+								{name}
+							</MenuItemRadio>
+						))}
+						<MenuProvider virtualFocus={false}>
+							<MenuButton render={<MenuItem className="story-MenuItem" />}>More ›</MenuButton>
+							<Menu className="story-Menu" gutter={8} shift={-5}>
+								<MenuItem className="story-MenuItem" onClick={() => add("Custom")}>
+									Custom
+								</MenuItem>
+							</Menu>
+						</MenuProvider>
+					</Menu>
+				</MenuProvider>
+			</>
+		);
+	},
+};
+// #endregion modal
+
 // #region placement
 export const Placements: Story = {
 	render: function Render() {

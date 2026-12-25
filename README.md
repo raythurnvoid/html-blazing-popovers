@@ -2,7 +2,7 @@
 
 A small React layer for floating UI. It uses the Popover API and CSS Anchor Positioning. It does not use Floating UI.
 
-It has a tooltip, a click popover, a menu with submenus and a context menu mode, a hovercard, a select (with an optional search input), and an editable combobox. The tooltip also has a [Svelte version](#svelte).
+It has a tooltip, a click popover, a menu with submenus and a context menu mode, a hovercard, a select (with an optional search input), and an editable combobox. The tooltip, the popover, and the menu also have a [Svelte version](#svelte).
 
 ## Why this exists
 
@@ -194,11 +194,11 @@ The popover tests skip nothing. Two WebKit habits shaped them: a click does not 
 
 ## Svelte
 
-`src/svelte/tooltip/` is the tooltip for Svelte 5.29 and later. It uses the same controller, anchor rules, placement map, arrow code, and CSS files as the React tooltip, so everything above is true for it too, except for the list at the end of this part. `e2e/tooltip.spec.ts` runs against both. Only the tooltip has a Svelte version. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
+`src/svelte/tooltip/`, `src/svelte/popover/`, and `src/svelte/menu/` are the tooltip, the popover, and the menu for Svelte 5.29 and later. They use the same controllers, event rules, placement map, and CSS files as React, so the text about each widget is true for both, except for the list at the end of this part. The same e2e tests run against both. The other widgets have no Svelte version yet. The next one goes into `src/svelte/<widget>/` and shares its files in the same way.
 
-React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `html-blazing-popovers/svelte/tooltip`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`. An app that uses `TooltipArrow` also needs `build.cssMinify: "esbuild"` or `false`, for the reason in [In t3-chat](#in-t3-chat).
+React and Svelte are optional peer dependencies, so an app installs only its own one. Import from `html-blazing-popovers/svelte/tooltip`, `html-blazing-popovers/svelte/popover`, and `html-blazing-popovers/svelte/menu`. The package ships source files, so the app's Vite must have `@sveltejs/vite-plugin-svelte`, and its TypeScript config `allowImportingTsExtensions`. An app that uses `TooltipArrow` also needs `build.cssMinify: "esbuild"` or `false`, for the reason in [In t3-chat](#in-t3-chat).
 
-A plain text needs one attachment, about as short as `title="..."`:
+A plain text tooltip needs one attachment, about as short as `title="..."`:
 
 ```svelte
 <button aria-label="Save" {@attach tooltip("Save the file", { placement: "bottom", class: "tip" })}>…</button>
@@ -228,11 +228,36 @@ For anything else, use the four components. The names, props, and defaults are t
 </TooltipProvider>
 ```
 
+A popover or a menu often shows something that is selected, and it needs no button of its own. Put it in an `{#if}` and give it a place in the viewport:
+
+```svelte
+{#if selected}
+	{@const { event, rect } = selected}
+	<PopoverProvider placement="right-start" open setOpen={() => (selected = null)}>
+		<Popover modal slide gutter={8} aria-label={event.title} getAnchorRect={() => rect}>…</Popover>
+	</PopoverProvider>
+{/if}
+```
+
+A submenu renders its button as an item of the menu around it:
+
+```svelte
+<MenuProvider>
+	<MenuButton>
+		{#snippet render(props)}
+			<MenuItem {...props}>Share</MenuItem>
+		{/snippet}
+	</MenuButton>
+	<Menu gutter={8}>…</Menu>
+</MenuProvider>
+```
+
 What differs from React:
 
-- `render` is a snippet that gets the props and must spread them. There is no element `render`. The snippet decides what wins: an attribute after the spread replaces the one from `TooltipAnchor`, so join `class`, `style`, and handlers there.
-- `preventDefault()` stops the tooltip only in a handler on `TooltipAnchor` itself, not on the element in the snippet. It does nothing in `onpointerenter`, `onpointerleave`, `onfocus`, and `onblur`, because the browser cannot cancel these events. Use `showOnHover` and `showOnFocus` there.
-- There is no `ref` prop. Use `{@attach ...}` on `TooltipAnchor`, `Tooltip`, or `TooltipArrow`.
+- `render` is a snippet that gets the props and must spread them. There is no element `render`. The snippet decides what wins: an attribute after the spread replaces the one from the component, so join `class`, `style`, and handlers there.
+- `preventDefault()` stops the library's own handler only in a handler on the component itself, not on the element in the snippet. For the tooltip, it does nothing in `onpointerenter`, `onpointerleave`, `onfocus`, and `onblur`, because the browser cannot cancel these events. Use `showOnHover` and `showOnFocus` there.
+- There is no `ref` prop. Use `{@attach ...}` on the component.
+- A popover or a menu that leaves the page while it is open, as in the `{#if}` above, gives focus back like a close. In React, keep the provider in the page and pass `open`, because StrictMode and Fast Refresh also run the cleanup of a component that stays.
 - There is no `portal` prop. React only accepts it for old call sites.
 - `open` has no `bind:`. Use `open` with `setOpen`, so a parent can refuse a change.
 - Style a moving anchor with `style:` directives. When a `style="..."` string changes, Svelte writes the whole attribute again, and an open tooltip loses its `anchor-name`.
@@ -245,10 +270,17 @@ The names match the Ariakit pieces that `MyPopover` used before it moved here:
 
 - `PopoverProvider` — `placement`, `open`, `setOpen`, `children`
 - `PopoverDisclosure` — `render` (an element or a function), `children`, and any HTML props
-- `Popover` — `children`, `gutter`, `overflowPadding`, `unmountOnHide`, `portal`, `portalElement`, and any div props for the content
+- `Popover` — `children`, `gutter`, `overflowPadding`, `slide`, `modal`, `hideOnEscape`, `getAnchorRect`, `unmountOnHide`, `portal`, `portalElement`, and any div props for the content
 - `PopoverDismiss` — `render`, `children`, and any HTML props
 
 Defaults follow Ariakit: `placement` is `bottom`, `gutter` is `0`, `overflowPadding` is `8`, and `unmountOnHide` is `false`, so the content stays in the DOM, hidden, while closed. `portal` and `portalElement` are accepted and ignored: the top layer is the hoist. Without `render`, `PopoverDisclosure` and `PopoverDismiss` are a `button type="button"`. `PopoverDismiss` without children shows Ariakit's X icon, labeled "Dismiss popup".
+
+Four options are off by default:
+
+- `slide` is for `-start` and `-end` placements. A popover that is too long for the space to the viewport edge then moves along its trigger just as far as it needs, instead of flipping to the other alignment. When neither side of the trigger has room, it covers the trigger. Give the content a `max-width` and a `max-height` that fit the viewport.
+- `modal` keeps the user in the popover. Tab goes around inside it. A transparent `np-Backdrop` takes the press outside, so that press closes the popover and does nothing else. The content gets `aria-modal`. The page does not become `inert`, and focus that a script moves outside does not close the popover.
+- `hideOnEscape` can be `false`, or a function that is asked on each press. A function can close a step inside the popover first and return `false`.
+- `getAnchorRect` returns a place in the viewport (`x`, `y`, `width`, `height`), and the popover shows beside it. It then needs no `PopoverDisclosure`, and focus goes back to the element that had it before.
 
 `Popover` renders `np-PopoverPositioner` (the popover element, with the placement and the gap) and `np-Popover` (the content, `role="dialog"`, `tabIndex={-1}`). The content has `data-side`, `data-align`, `data-open`, and `data-enter`, like the tooltip. `--np-PopoverPositioner-gutter` sets the gap, and `--np-PopoverPositioner-overflow-padding` the space to the viewport edge.
 
@@ -279,14 +311,14 @@ Ariakit is the behavior reference. These are checked in `e2e/popover.spec.ts`:
 
 ### Differences from Ariakit
 
-- `overflowPadding` works only across the side the popover opens on. Along that side, the popover flips when it does not fit with its gutter; Ariakit also keeps the padding there. A start or end popover that does not fit flips to the other alignment; Ariakit slides it instead.
+- `overflowPadding` works only across the side the popover opens on. Along that side, the popover flips when it does not fit with its gutter; Ariakit also keeps the padding there. A start or end popover that does not fit flips to the other alignment. Ariakit slides it, and so does this one with `slide`.
 - No `--popover-available-width` or `--popover-available-height` variables.
 - Ariakit rounds the position to device pixels. The native position keeps fractions, so the two can differ by up to half a pixel.
 - Elements that a React portal renders outside the content count as outside, so a click on them or a focus move into them closes the popover. A modal that makes the popover `inert` is the exception (see Behavior).
 - Under a modal that opened later, the popover is hidden, not dimmed by the modal backdrop. It is in the top layer, so it would paint above a modal that is not.
 - The popover keeps its DOM parent. When the trigger's container gets `visibility: hidden` or `display: none`, the popover hides too, and it shows again when the container comes back. It stays open the whole time. Ariakit's portal would keep it visible.
 - No `PopoverHeading`, so the content has no accessible name unless you pass `aria-label` or `aria-labelledby`.
-- No hidden dismiss button and no `modal` mode.
+- No hidden dismiss button. `modal` does not make the page `inert` and does not stop the page from scrolling.
 - `position-visibility` is not set: the popover can hold focus, so it stays visible while its trigger is scrolled away, like Ariakit.
 
 ## Menu
@@ -295,9 +327,9 @@ Ariakit is the behavior reference. These are checked in `e2e/popover.spec.ts`:
 
 The names match the Ariakit pieces that `MyMenu` and `MyContextMenu` used:
 
-- `MenuProvider` — `placement`, `open`, `setOpen`, `children`. A `MenuProvider` inside a `Menu` makes a submenu.
+- `MenuProvider` — `placement`, `orientation`, `virtualFocus`, `open`, `setOpen`, `children`. A `MenuProvider` inside a `Menu` makes a submenu.
 - `MenuButton` — `render` (an element or a function), `children`, and any HTML props. For a submenu item, render it as a `MenuItem`: `<MenuButton render={<MenuItem />}>Color</MenuButton>`.
-- `Menu` — `children`, `gutter`, `shift`, `overflowPadding`, `unmountOnHide`, `portal`, `portalElement`, and any div props for the content.
+- `Menu` — `children`, `gutter`, `shift`, `overflowPadding`, `slide`, `modal`, `getAnchorRect`, `unmountOnHide`, `portal`, `portalElement`, and any div props for the content.
 - `MenuItem` — `render`, `children`, `disabled`, `accessibleWhenDisabled`, `hideOnClick`, and any HTML props.
 - `MenuItemCheckbox` — `checked`, plus the `MenuItem` props.
 - `MenuItemRadio` — `checked`, plus the `MenuItem` props. One choice of a set. When a menu has more than one set, put each in its own `MenuGroup`.
@@ -306,9 +338,17 @@ The names match the Ariakit pieces that `MyMenu` and `MyContextMenu` used:
 
 Defaults follow Ariakit: `placement` is `bottom-start`, or `right-start` for a submenu. `gutter` and `shift` are `0`, `overflowPadding` is `8`, and `unmountOnHide` is `false`. `hideOnClick` is `true`, and `false` on `MenuItemCheckbox` and `MenuItemRadio`. `portal` and `portalElement` are accepted and ignored.
 
+Some options are for special menus:
+
+- `slide` and `getAnchorRect` work like the ones of the [popover](#popover).
+- `modal` puts a transparent `np-Backdrop` under the menu, so a press outside closes the menu and does nothing else. Tab closes the menu too, and focus goes back. A submenu ignores it.
+- `orientation="both"` is for items in rows, such as color swatches. Left and Right then also move to the previous and the next item.
+- `virtualFocus={false}` gives DOM focus to the active item, for example for items with their own tooltip. Each submenu has its own value.
+- An item with `data-autofocus="true"` is the active one when the menu opens.
+
 `Menu` renders `np-MenuPositioner` (the popover element) and `np-Menu` (the content, `role="menu"`). The content has `data-side`, `data-align`, `data-open`, and `data-enter`, like the popover. The active item has `data-active-item`. `shift` is a margin on the aligned edge, so a flip mirrors it, like Floating UI. Centered placements ignore it.
 
-Focus is virtual, like Ariakit: DOM focus stays on `role="menu"`, and the controller writes `aria-activedescendant` and `data-active-item`. Items have `tabIndex={-1}` and never take DOM focus. So hover and key presses render nothing. Only `Menu` subscribes to the controller. The controller writes the button's `aria-expanded` and `aria-controls` to the DOM. Like Ariakit, the button is expanded only when it opened the menu, not after a right click on its row. The content gets `aria-labelledby` pointing at the element that opened it when it has no `aria-label` or `aria-labelledby` of its own: the `ContextMenuTrigger` when it has an id, else the button. So a context menu with no button, like a chat tab menu, takes its name from the tab.
+Focus is virtual by default, like Ariakit: DOM focus stays on `role="menu"`, and the controller writes `aria-activedescendant` and `data-active-item`. Items have `tabIndex={-1}` and never take DOM focus. So hover and key presses render nothing. Only `Menu` subscribes to the controller. The controller writes the button's `aria-expanded` and `aria-controls` to the DOM. Like Ariakit, the button is expanded only when it opened the menu, not after a right click on its row. The content gets `aria-labelledby` pointing at the element that opened it when it has no `aria-label` or `aria-labelledby` of its own: the `ContextMenuTrigger` when it has an id, else the button. So a context menu with no button, like a chat tab menu, takes its name from the tab.
 
 Pure helpers have unit tests: `src/layer/typeahead.ts` (Ariakit's typeahead rule), `src/layer/list.ts` (the key steps, shared with the select and the combobox), and `menu-grace.ts` (the Radix grace polygon).
 
@@ -514,9 +554,9 @@ vp env exec pnpm exec playwright test
 vp env exec pnpm exec playwright test --project=chromium
 ```
 
-Playwright starts Storybook, and `e2e/warm-up.ts` loads one story of each file before the tests. After a source change, the first load waits while Vite compiles, and without the warm-up the first test of each worker can time out. The first command runs Playwright's own Chromium, WebKit, and Firefox, and each one again as `svelte-chromium`, `svelte-webkit`, and `svelte-firefox` for the Svelte tooltip. The second runs Chromium only. The Svelte projects skip only the two StrictMode tests. Do not use the signed-in Edge profile. Touch and pen checks use CDP input, so they run in Chromium only.
+Playwright starts Storybook, and `e2e/warm-up.ts` loads one story of each file before the tests. After a source change, the first load waits while Vite compiles, and without the warm-up the first test of each worker can time out. The first command runs Playwright's own Chromium, WebKit, and Firefox, and each one again as `svelte-chromium`, `svelte-webkit`, and `svelte-firefox` for the Svelte components. The second runs Chromium only. The Svelte projects skip the StrictMode tests of the tooltip and the tests with Ariakit elements. The specs named `svelte-*` run only there. Do not use the signed-in Edge profile. Touch and pen checks use CDP input, so they run in Chromium only.
 
-Every story in `src/tooltip/tooltip.stories.tsx`, `src/svelte/tooltip/tooltip.stories.tsx`, `src/popover/popover.stories.tsx`, `src/menu/menu.stories.tsx`, `src/hovercard/hovercard.stories.tsx`, `src/select/select.stories.tsx`, and `src/combobox/combobox.stories.tsx` is a manual check too. `ManyRows` mounts 1000 anchors for a performance check. `AriakitParity` shows each native popover next to an Ariakit one with the same placement and gutter.
+Every story in the stories files (`src/tooltip/tooltip.stories.tsx`, `src/popover/popover.stories.tsx`, `src/menu/menu.stories.tsx`, `src/hovercard/hovercard.stories.tsx`, `src/select/select.stories.tsx`, `src/combobox/combobox.stories.tsx`, and the three in `src/svelte/`) is a manual check too. `ManyRows` mounts 1000 anchors for a performance check. `AriakitParity` shows each native popover next to an Ariakit one with the same placement and gutter.
 
 Unit tests cover the placement map, the typeahead, the list key steps, and the grace area:
 
@@ -590,8 +630,8 @@ See [references/README.md](references/README.md).
 
 Some code is copied or adapted. Keep the notices in these files, and keep the `licenses/` folder in every copy of this package.
 
-| Files                                                                                                                                                                   | From                                                                                    | License                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------- |
-| `src/layer/arrow-style.ts` (the arrow path)                                                                                                                             | Blueprint, Copyright 2017 Palantir Technologies, Inc., changed by Diego Haz for Ariakit | [Apache 2.0](licenses/apache-2.0.txt) |
-| `src/layer/arrow.tsx`, `src/svelte/layer/arrow.svelte`, the ring code in `src/layer/arrow-style.ts`, the X icon in `src/popover/`, the rule in `src/layer/typeahead.ts` | Ariakit                                                                                 | [MIT](licenses/ariakit.txt)           |
-| `src/menu/menu-grace.ts`                                                                                                                                                | Radix Primitives, Copyright (c) 2022 WorkOS                                             | MIT, full text in the file            |
+| Files                                                                                                                                                                                             | From                                                                                    | License                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------- |
+| `src/layer/arrow-style.ts` (the arrow path)                                                                                                                                                       | Blueprint, Copyright 2017 Palantir Technologies, Inc., changed by Diego Haz for Ariakit | [Apache 2.0](licenses/apache-2.0.txt) |
+| `src/layer/arrow.tsx`, `src/svelte/layer/arrow.svelte`, the ring code in `src/layer/arrow-style.ts`, the X icon in `src/popover/` and `src/svelte/popover/`, the rule in `src/layer/typeahead.ts` | Ariakit                                                                                 | [MIT](licenses/ariakit.txt)           |
+| `src/menu/menu-grace.ts`                                                                                                                                                                          | Radix Primitives, Copyright (c) 2022 WorkOS                                             | MIT, full text in the file            |

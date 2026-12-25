@@ -8,8 +8,8 @@ Hover and focus do not update it. Like Ariakit, it does not add the tooltip to i
 	import { createAttachmentKey } from "svelte/attachments";
 	import type { HTMLAttributes } from "svelte/elements";
 	import { on } from "svelte/events";
-	import { focus_is_natively_tabbable, focus_needs_safari_tab_index } from "../../layer/focus.ts";
 	import { createTooltipAnchor, TOOLTIP_ANCHOR_EVENTS } from "../../tooltip/tooltip-anchor.ts";
+	import { attribute_add, tab_stop_attach } from "../svelte-utils.ts";
 	import { tooltip_context_get } from "./tooltip-context.ts";
 	import type { TooltipAnchorProps } from "./tooltip-types.ts";
 
@@ -52,27 +52,15 @@ Hover and focus do not update it. Like Ariakit, it does not add the tooltip to i
 		};
 	};
 
-	/**
-	 * Add an attribute that the element does not have, and take it back on cleanup.
-	 */
-	function add_attribute(args: { node: HTMLElement; name: string; value: string }) {
-		const { node, name, value } = args;
-
-		if (node.hasAttribute(name)) return;
-		node.setAttribute(name, value);
-		return () => node.removeAttribute(name);
-	}
-
-	// Match Ariakit's Focusable. The rules depend on the tag, and only the element itself knows its tag.
+	// The rules depend on the tag, and only the element itself knows its tag.
 	const setTabStop: Attachment<HTMLElement> = (node) => {
 		if (disabled) {
 			// A link cannot be disabled, so it leaves the tab order.
-			if (node.tagName === "A") return add_attribute({ node, name: "tabindex", value: "-1" });
-			if ("disabled" in node) return add_attribute({ node, name: "disabled", value: "" });
+			if (node.tagName === "A") return attribute_add({ node, name: "tabindex", value: "-1" });
+			if ("disabled" in node) return attribute_add({ node, name: "disabled", value: "" });
 			return;
 		}
-		if (focusable && (!focus_is_natively_tabbable(node) || focus_needs_safari_tab_index(node)))
-			return add_attribute({ node, name: "tabindex", value: "0" });
+		if (focusable) return tab_stop_attach(node);
 	};
 
 	const attachments = { [createAttachmentKey()]: register, [createAttachmentKey()]: setTabStop };

@@ -2,8 +2,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 type Point = { x: number; y: number };
 
+// The `svelte-*` projects run this file against the Svelte stories, which have the same names.
+const is_svelte = () => test.info().project.name.startsWith("svelte-");
+
 async function openStory(page: Page, id: string) {
-	await page.goto(`/iframe.html?id=menu--${id}&viewMode=story`);
+	await page.goto(`/iframe.html?id=${is_svelte() ? "svelte-" : ""}menu--${id}&viewMode=story`);
 	await expect(page.locator("#storybook-root").getByRole("button").first()).toBeVisible();
 }
 
@@ -158,7 +161,7 @@ function row(page: Page, name: string) {
 }
 
 async function openContextStory(page: Page) {
-	await page.goto("/iframe.html?id=menu--context-menu&viewMode=story");
+	await page.goto(`/iframe.html?id=${is_svelte() ? "svelte-" : ""}menu--context-menu&viewMode=story`);
 	await expect(row(page, "alpha")).toBeVisible();
 }
 
@@ -1560,6 +1563,7 @@ test("Tab from a context menu closes it, also when focus lands inside the row", 
 
 // #region placement
 test("the placements and offsets the app uses match Ariakit within 0.5px, with the same width", async ({ page }) => {
+	test.skip(is_svelte(), "Ariakit is a React library. The Svelte menu has the same CSS and attributes.");
 	await openStory(page, "ariakit-parity");
 	const cases = [
 		["bottom-start", 0],
@@ -1620,6 +1624,99 @@ test("every placement opens on its side and aligns like its name", async ({ page
 });
 // #endregion placement
 
+// #region modal
+function radio(page: Page, name: string) {
+	return page.getByRole("menuitemradio", { name, exact: true });
+}
+
+async function openModal(page: Page) {
+	await openStory(page, "modal");
+	await button(page, "First").focus();
+	await button(page, "First").click({ button: "right" });
+	// The item with `data-autofocus`.
+	await expect(radio(page, "Purple")).toBeFocused();
+}
+
+test("without virtual focus, the active item has focus, and with both, Left and Right move it too", async ({
+	page,
+}) => {
+	await openModal(page);
+	const colors = menu(page, "Colors");
+	await expect(colors).not.toHaveAttribute("aria-activedescendant");
+	await expect(colors).not.toHaveAttribute("aria-orientation");
+	for (const [key, name] of [
+		["ArrowRight", "Red"],
+		["ArrowDown", "Pink"],
+		["ArrowLeft", "Red"],
+		["ArrowUp", "Purple"],
+		["Home", "Default"],
+		["ArrowLeft", "Default"],
+		["r", "Red"],
+	] as const) {
+		await page.keyboard.press(key);
+		await expect(radio(page, name), key).toBeFocused();
+		await expect(radio(page, name), key).toHaveAttribute("data-active-item", "");
+	}
+
+	// The keys of a submenu come first.
+	await page.keyboard.press("End");
+	await expect(item(page, "More ›")).toBeFocused();
+	await page.keyboard.press("ArrowRight");
+	await expect(item(page, "Custom")).toBeFocused();
+	await page.keyboard.press("ArrowLeft");
+	await expect(menu(page, "More ›")).toBeHidden();
+	await expect(item(page, "More ›")).toBeFocused();
+
+	// Hover moves focus too, and off the items it goes to the menu.
+	await radio(page, "Pink").hover();
+	await expect(radio(page, "Pink")).toBeFocused();
+	await page.mouse.move(5, 400, { steps: 3 });
+	await expect(colors).toBeFocused();
+
+	// One press of Enter or Space on a native button is one click.
+	await page.keyboard.press("p");
+	await page.keyboard.press("Enter");
+	await expect(colors).toBeHidden();
+	await expect(button(page, "First")).toBeFocused();
+	expect(await log(page)).toBe("menu First,Purple");
+	await button(page, "First").click({ button: "right" });
+	await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("Space");
+	await expect(colors).toBeHidden();
+	expect(await log(page)).toBe("menu First,Purple,menu First,Red");
+});
+
+test("modal: Tab closes the menu, and focus goes back", async ({ page }) => {
+	for (const key of ["Tab", "Shift+Tab"]) {
+		await openModal(page);
+		await page.keyboard.press(key);
+		await expect(menu(page, "Colors")).toBeHidden();
+		await expect(button(page, "First")).toBeFocused();
+	}
+});
+
+test("modal: a press outside only closes the menu; a right click opens the menu of what is under it", async ({
+	page,
+}) => {
+	await openModal(page);
+	const second = await center(button(page, "Second"));
+	// The menu opened at the center of "First" and covers the center of "Second", so press at its left edge.
+	const at = { x: (await box(button(page, "Second"))).x + 4, y: second.y };
+	await page.mouse.click(at.x, at.y);
+	await expect(menu(page, "Colors")).toBeHidden();
+	await expect(button(page, "First")).not.toBeFocused();
+	expect(await log(page)).toBe("menu First");
+
+	await button(page, "First").click({ button: "right" });
+	await expect(menu(page, "Colors")).toBeVisible();
+	await page.mouse.click(at.x, at.y, { button: "right" });
+	await expect(menu(page, "Colors")).toBeVisible();
+	expect(await log(page)).toBe("menu First,menu First,menu Second");
+	const content = await box(menu(page, "Colors"));
+	expect(Math.abs(content.x - at.x)).toBeLessThanOrEqual(1);
+});
+// #endregion modal
+
 // #region layers
 test("Escape closes a tooltip on an item first, then the menu, and focus goes back to the button", async ({ page }) => {
 	await openStory(page, "tooltip-on-item");
@@ -1671,6 +1768,7 @@ for (const key of ["Enter", "Space"]) {
 }
 
 test("an item that opens an Ariakit dialog: focus goes into it, and back to the button on close", async ({ page }) => {
+	test.skip(is_svelte(), "Ariakit is a React library.");
 	await openStory(page, "item-opens-dialog");
 	await button(page, "File").click();
 	await item(page, "Archive…").click();
@@ -1691,6 +1789,7 @@ for (const [story, dialogName, itemName] of [
 	test(`in the ${dialogName} dialog, Escape closes the menu first, then the dialog; an item click keeps the dialog`, async ({
 		page,
 	}) => {
+		test.skip(is_svelte() && story === "in-ariakit-dialog", "Ariakit is a React library.");
 		await openStory(page, story);
 		await button(page, "Open dialog").click();
 		const dialog = page.getByRole("dialog", { name: dialogName });

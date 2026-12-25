@@ -4,6 +4,11 @@ type Layer = {
 	 * to the focused element.
 	 */
 	escape: (event: KeyboardEvent) => boolean;
+	/**
+	 * Handle a Tab press, for a modal layer that keeps the focus. Return true when this layer moved the
+	 * focus. Return false to let the browser move it.
+	 */
+	tab?: (event: KeyboardEvent) => boolean;
 };
 
 const stacks = new WeakMap<Window, Layer[]>();
@@ -16,6 +21,8 @@ const stacks = new WeakMap<Window, Layer[]>();
  * other handlers that check defaultPrevented then leave the press alone, so one Escape
  * closes one layer. We do not stop propagation: the focused element still gets the key.
  *
+ * Tab goes to the last open layer that has a `tab` handler, also when a tooltip is open above it.
+ *
  * Return a function that removes the layer.
  */
 export function layer_stack_add(win: Window, layer: Layer) {
@@ -27,9 +34,16 @@ export function layer_stack_add(win: Window, layer: Layer) {
 		win.addEventListener(
 			"keydown",
 			(event) => {
-				if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
-				const top = layers.at(-1);
-				if (top?.escape(event)) event.preventDefault();
+				if (event.isComposing || event.defaultPrevented) return;
+				if (event.key === "Escape" && layers.at(-1)?.escape(event)) event.preventDefault();
+				if (
+					event.key === "Tab" &&
+					layers
+						.filter((layer) => layer.tab)
+						.at(-1)
+						?.tab?.(event)
+				)
+					event.preventDefault();
 			},
 			true,
 		);

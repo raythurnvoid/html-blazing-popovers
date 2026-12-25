@@ -1,6 +1,8 @@
 import { anchor_name_add } from "../layer/anchor-name.ts";
-import { focus_first_in, focus_is_focusable } from "../layer/focus.ts";
+import { anchor_rect_place, type AnchorRect } from "../layer/anchor-rect.ts";
+import { focus_first_in, focus_is_focusable, focus_last_in } from "../layer/focus.ts";
 import { layer_stack_add } from "../layer/layer-stack.ts";
+import { modal_watch } from "../layer/modal.ts";
 import { outside_add } from "../layer/outside.ts";
 import type { Placement } from "../layer/placement.ts";
 
@@ -8,6 +10,15 @@ export type PopoverOptions = {
 	placement: Placement;
 	open: boolean | undefined;
 	setOpen: ((open: boolean) => void) | undefined;
+};
+
+/**
+ * The options that `Popover` gets as props.
+ */
+export type PopoverContentOptions = {
+	modal: boolean;
+	hideOnEscape: boolean | ((event: KeyboardEvent) => boolean);
+	getAnchorRect: ((disclosure: HTMLElement | null) => AnchorRect | null) | undefined;
 };
 
 /**
@@ -25,14 +36,19 @@ function is_node(target: EventTarget | null): target is Node {
 
 /**
  * The state of one popover. Opening and closing it renders only `Popover`, not the disclosure:
- * the controller writes the disclosure's aria attributes to the DOM itself. `anchor` is the disclosure.
+ * the controller writes the disclosure's aria attributes to the DOM itself.
  */
 export function createPopover(initial: PopoverOptions) {
 	const anchorName = `--np-popover-${++next_anchor_id}`;
 	let options = initial;
+	let contentOptions: PopoverContentOptions = { modal: false, hideOnEscape: true, getAnchorRect: undefined };
 	// Start closed even when controlled open. The first configure() opens it.
 	let open = false;
-	let anchor: HTMLElement | null = null;
+	let disclosure: HTMLElement | null = null;
+	// The element over the rect of `getAnchorRect`. The popover then shows beside it, not beside the disclosure.
+	let rectAnchor: HTMLElement | null = null;
+	// The element that had focus when a popover without a disclosure opened. It gets focus back on close.
+	let focusedBefore: Element | null = null;
 	let positioner: HTMLElement | null = null;
 	let content: HTMLElement | null = null;
 	// What the components render from. A new object on each change, so useSyncExternalStore and the
@@ -41,7 +57,12 @@ export function createPopover(initial: PopoverOptions) {
 	// The last close request. A controlled parent can apply it a render later, and focus restore
 	// still needs to know that the close came from an outside click. Cleared on open.
 	let closeReason: PopoverCloseReason | null = null;
-	let shown: { anchor: HTMLElement; positioner: HTMLElement; hide: () => void } | null = null;
+	let shown: {
+		anchor: HTMLElement;
+		positioner: HTMLElement;
+		underModal: () => boolean;
+		hide: () => void;
+	} | null = null;
 	const listeners = new Set<() => void>();
 
 	function notify() {
@@ -49,12 +70,16 @@ export function createPopover(initial: PopoverOptions) {
 		for (const listener of listeners) listener();
 	}
 
+	function anchor() {
+		return rectAnchor ?? disclosure;
+	}
+
 	/**
-	 * The anchor and the positioner count as inside. A nested popover or a tooltip inside the content
+	 * The disclosure and the positioner count as inside. A nested popover or a tooltip inside the content
 	 * is a DOM child of the positioner, even though the browser shows it in the top layer.
 	 */
 	function inside(target: EventTarget | null) {
-		return is_node(target) && (!!anchor?.contains(target) || !!positioner?.contains(target));
+		return is_node(target) && (!!disclosure?.contains(target) || !!positioner?.contains(target));
 	}
 
 	/**
@@ -64,9 +89,12 @@ export function createPopover(initial: PopoverOptions) {
 	 *
 	 * An app can also turn off its own region with `hidden` and `inert`. That is not a modal. The
 	 * anchor is hidden then, so the popover is not covered, and an outside click or Escape still closes it.
+	 *
+	 * A native modal dialog marks nothing. A `modal` popover stays open under it, so it checks for one.
 	 */
 	function covered() {
-		return !!positioner?.closest("[inert]") && !!anchor?.checkVisibility();
+		if (contentOptions.modal && shown?.underModal()) return true;
+		return !!positioner?.closest("[inert]") && !!anchor()?.checkVisibility();
 	}
 
 	/**
@@ -74,18 +102,28 @@ export function createPopover(initial: PopoverOptions) {
 	 * passes them, so the disclosure does not render on open or close.
 	 */
 	function writeAnchorAria() {
-		if (!anchor) return;
-		anchor.setAttribute("aria-expanded", open ? "true" : "false");
+		if (!disclosure) return;
+		disclosure.setAttribute("aria-expanded", open ? "true" : "false");
 		// Like Ariakit, point at the content only while it is in the DOM.
-		if (content?.id) anchor.setAttribute("aria-controls", content.id);
-		else anchor.removeAttribute("aria-controls");
+		if (content?.id) disclosure.setAttribute("aria-controls", content.id);
+		else disclosure.removeAttribute("aria-controls");
+	}
+
+	/**
+	 * Put the anchor at the rect of `getAnchorRect`. It is in the page only while the popover shows.
+	 */
+	function placeRectAnchor() {
+		const rect = open && positioner?.isConnected ? contentOptions.getAnchorRect?.(disclosure) : null;
+		rectAnchor = anchor_rect_place({ doc: positioner?.ownerDocument ?? document, element: rectAnchor, rect });
 	}
 
 	/**
 	 * Show the popover while it is open and both elements are in the document.
 	 */
 	function sync() {
-		const nextAnchor = open && anchor?.isConnected ? anchor : null;
+		placeRectAnchor();
+		const currentAnchor = anchor();
+		const nextAnchor = open && currentAnchor?.isConnected ? currentAnchor : null;
 		const nextPositioner = open && positioner?.isConnected ? positioner : null;
 
 		if (shown && (shown.anchor !== nextAnchor || shown.positioner !== nextPositioner)) {
@@ -102,13 +140,17 @@ export function createPopover(initial: PopoverOptions) {
 			// `source` ties the popover to the anchor for focus order and for popover nesting.
 			if (!shownPositioner.matches(":popover-open")) shownPositioner.showPopover({ source: shownAnchor });
 
-			const removeLayer = layer_stack_add(win, { escape });
-			const removeOutside = outside_add(doc, {
-				inside,
-				covered,
-				// Focus that moved outside stays there, so it is not an "outside" close for focus restore.
-				close: (reason) => request(false, reason === "outside" ? "outside" : null),
-			});
+			const { modal } = contentOptions;
+			const removeLayer = layer_stack_add(win, { escape, tab: modal ? tab : undefined });
+			// The backdrop of a modal popover takes every press outside.
+			const removeOutside = modal
+				? () => {}
+				: outside_add(doc, {
+						inside,
+						covered,
+						// Focus that moved outside stays there, so it is not an "outside" close for focus restore.
+						close: (reason) => request(false, reason === "outside" ? "outside" : null),
+					});
 
 			// Paint one frame without data-enter so a CSS enter transition can run.
 			let frame = win.requestAnimationFrame(() => {
@@ -131,6 +173,7 @@ export function createPopover(initial: PopoverOptions) {
 			shown = {
 				anchor: shownAnchor,
 				positioner: shownPositioner,
+				underModal: modal_watch(doc),
 				hide: () => {
 					win.cancelAnimationFrame(frame);
 					content?.removeAttribute("data-enter");
@@ -144,22 +187,37 @@ export function createPopover(initial: PopoverOptions) {
 	}
 
 	/**
-	 * Ariakit's focus restore: go back to the anchor, unless an outside click or right click closed
-	 * the popover, or focus already sits on another element outside it.
+	 * Ariakit's focus restore: go back to the disclosure, or without one to the element that had focus
+	 * before. Not when an outside click or right click closed the popover, or when focus already sits on
+	 * another element outside it.
 	 */
 	function restoreFocus() {
-		if (!anchor || closeReason === "outside") return;
-		const active = anchor.ownerDocument.activeElement;
+		const target = disclosure ?? (focusedBefore as HTMLElement | null);
+		if (!target || closeReason === "outside") return;
+		const active = target.ownerDocument.activeElement;
 		if (active && !positioner?.contains(active) && focus_is_focusable(active)) return;
-		anchor.focus({ preventScroll: true });
+		target.focus({ preventScroll: true });
+	}
+
+	/**
+	 * Focus the first or the last control of a modal popover, so Tab goes around inside it.
+	 */
+	function focusEdge(edge: "first" | "last") {
+		if (!content) return;
+		const target = edge === "first" ? focus_first_in(content) : focus_last_in(content);
+		(target ?? content).focus({ preventScroll: true });
 	}
 
 	function applyOpen(value: boolean) {
 		if (open === value) return;
 		open = value;
-		if (value) closeReason = null;
-		// Restore focus before the content hides, so focus never falls back to the page body.
-		else restoreFocus();
+		if (value) {
+			closeReason = null;
+			focusedBefore = disclosure ? null : (positioner?.ownerDocument ?? document).activeElement;
+		} else {
+			// Restore focus before the content hides, so focus never falls back to the page body.
+			restoreFocus();
+		}
 
 		writeAnchorAria();
 		sync();
@@ -182,7 +240,22 @@ export function createPopover(initial: PopoverOptions) {
 		// A press inside the content goes to the content's own key handler instead. It runs after the
 		// handlers inside the content, so a control that uses Escape first can keep the popover open.
 		if (is_node(event.target) && content?.contains(event.target)) return false;
+		return closeOnEscape(event);
+	}
+
+	function closeOnEscape(event: KeyboardEvent) {
+		const { hideOnEscape } = contentOptions;
+		if (!(typeof hideOnEscape === "function" ? hideOnEscape(event) : hideOnEscape)) return false;
 		request(false, "escape");
+		return true;
+	}
+
+	/**
+	 * Tab while focus is outside a modal popover, for example because the focused control went away.
+	 */
+	function tab(event: KeyboardEvent) {
+		if (covered() || positioner?.contains(positioner.ownerDocument.activeElement)) return false;
+		focusEdge(event.shiftKey ? "last" : "first");
 		return true;
 	}
 
@@ -204,23 +277,40 @@ export function createPopover(initial: PopoverOptions) {
 			if (next.open !== undefined) applyOpen(next.open);
 			if (placementChanged) notify();
 		},
+		/**
+		 * `Popover` calls it before the provider calls `configure`, so the first open sees these options.
+		 */
+		configureContent(next: PopoverContentOptions) {
+			contentOptions = next;
+			if (open) sync();
+		},
 		request,
+		focusEdge,
+		/**
+		 * The key handler of the content. It runs after the handlers inside the content. A control that
+		 * already used Escape (a combobox, an input that clears itself) called preventDefault, and the
+		 * popover stays open. The preventDefault here tells a dialog around the popover that the press is used.
+		 */
+		handleKeyDown(event: KeyboardEvent) {
+			if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || covered()) return;
+			if (closeOnEscape(event)) event.preventDefault();
+		},
 		/**
 		 * Register the disclosure node. A popover has one disclosure.
 		 */
 		registerAnchor(element: HTMLElement | null, previous: HTMLElement | null) {
 			if (element) {
-				anchor = element;
+				disclosure = element;
 				writeAnchorAria();
 				sync();
 				return;
 			}
-			if (anchor !== previous) return;
-			anchor = null;
+			if (disclosure !== previous) return;
+			disclosure = null;
 			sync();
 			// A replacement anchor can attach later in the same commit. Close only when none did.
 			queueMicrotask(() => {
-				if (!anchor) request(false);
+				if (!anchor()) request(false);
 			});
 		},
 		setPositioner(element: HTMLElement | null) {
@@ -237,7 +327,12 @@ export function createPopover(initial: PopoverOptions) {
 			content = element;
 			writeAnchorAria();
 		},
-		destroy() {
+		/**
+		 * `focus` gives focus back, like a close. A React component cannot ask for it: StrictMode and Fast
+		 * Refresh also run its cleanup.
+		 */
+		destroy(args?: { focus: boolean }) {
+			if (open && args?.focus) restoreFocus();
 			// Also update the disclosure's aria attributes and the `Popover` snapshot. A remount after Fast
 			// Refresh must start closed, or the next trigger click would ask to close a popover that is already closed.
 			open = false;

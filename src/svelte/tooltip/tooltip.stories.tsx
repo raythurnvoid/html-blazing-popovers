@@ -1,25 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useLayoutEffect, useRef } from "react";
-import { mount, unmount } from "svelte";
+import { SvelteStory } from "../svelte-story.tsx";
 import TooltipStories from "./tooltip-stories.svelte";
-
-// The Storybook is a React one, so each story mounts the Svelte component into a div.
-function SvelteStory(props: { story: string }) {
-	const { story } = props;
-	const target = useRef<HTMLDivElement>(null);
-
-	useLayoutEffect(() => {
-		const app = mount(TooltipStories, { target: target.current!, props: { story } });
-		return () => void unmount(app);
-	}, [story]);
-
-	return <div ref={target} style={{ display: "contents" }} />;
-}
 
 const meta = {
 	title: "Svelte/Tooltip",
 	// Each story has the id of its React story after "svelte-", so the same e2e tests can open both.
-	render: (_args, context) => <SvelteStory story={context.id.replace("svelte-tooltip--", "")} />,
+	render: (_args, context) => (
+		<SvelteStory component={TooltipStories} story={context.id.replace("svelte-tooltip--", "")} />
+	),
 } satisfies Meta;
 
 export default meta;

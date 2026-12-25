@@ -8,12 +8,13 @@ It takes its fill and stroke from the tooltip's background and border, or from a
 <script lang="ts">
 	import { placement_side } from "../../layer/placement.ts";
 	import LayerArrow from "../layer/arrow.svelte";
-	import { tooltip_context_get, tooltip_snapshot_reader } from "./tooltip-context.ts";
+	import { snapshot_reader } from "../svelte-utils.ts";
+	import { tooltip_context_get } from "./tooltip-context.ts";
 	import type { TooltipArrowProps } from "./tooltip-types.ts";
 
 	const { class: className, size = 16, borderWidth, ...rest }: TooltipArrowProps = $props();
 	// Read the colors again on each open. A theme switch can change them while the tooltip is closed.
-	const readSnapshot = tooltip_snapshot_reader(tooltip_context_get("TooltipArrow"));
+	const readSnapshot = snapshot_reader(tooltip_context_get("TooltipArrow"));
 	const snapshot = $derived(readSnapshot());
 </script>
 

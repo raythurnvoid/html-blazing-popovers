@@ -94,3 +94,16 @@
 .story-corner {
 	position: fixed;
 }
+
+/* The tests move the trigger, and the box has a known size. */
+.story-slide-trigger {
+	box-sizing: border-box;
+	width: 100px;
+	height: 24px;
+	padding: 0;
+}
+
+.story-slide {
+	width: 240px;
+	height: 200px;
+}

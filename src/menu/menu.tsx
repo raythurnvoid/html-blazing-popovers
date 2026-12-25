@@ -35,9 +35,19 @@ import {
 	placement_side,
 	type Placement,
 } from "../layer/placement.ts";
+import type { AnchorRect } from "../layer/anchor-rect.ts";
 import { LayerGroup, LayerGroupLabel, type LayerGroupLabelProps, type LayerGroupProps } from "../layer/group.tsx";
 import { createMenu, type MenuController } from "./menu-controller.ts";
+import {
+	menu_button_click,
+	menu_button_key_down,
+	menu_item_click,
+	menu_trigger_context_menu,
+	menu_trigger_key_down,
+} from "./menu-events.ts";
 import "./menu.css";
+import "../layer/backdrop.css";
+import "../layer/slide.css";
 
 // #region context
 // Both values are one stable controller, so reading them never renders a consumer again.
@@ -67,6 +77,18 @@ export type MenuProviderProps = {
 	 * @default "bottom-start", or "right-start" for a submenu
 	 */
 	placement?: Placement;
+	/**
+	 * The arrow keys that move the active item. With `both`, Left and Right also move it to the previous and
+	 * the next item, for items that sit in rows. The keys of a submenu still open and close it.
+	 * @default "vertical"
+	 */
+	orientation?: "vertical" | "both";
+	/**
+	 * Keep DOM focus on the menu and only mark the active item, like Ariakit. With `false`, the active item
+	 * takes focus. A submenu has its own value.
+	 * @default true
+	 */
+	virtualFocus?: boolean;
 	/**
 	 * Controlled open state. `true` forces it open, `false` forces it closed. Omit it for uncontrolled.
 	 */
@@ -100,8 +122,15 @@ export type MenuProviderProps = {
 export const MenuProvider = memo(function MenuProvider(props: MenuProviderProps) {
 	const parent = use(MenuLevelContext);
 	// Ariakit's default: a submenu opens beside its item, a root menu below its button.
-	const { children, placement = parent ? "right-start" : "bottom-start", open, setOpen } = props;
-	const options = { placement, open, setOpen };
+	const {
+		children,
+		placement = parent ? "right-start" : "bottom-start",
+		orientation = "vertical",
+		virtualFocus = true,
+		open,
+		setOpen,
+	} = props;
+	const options = { placement, orientation, virtualFocus, open, setOpen };
 	const [menu] = useState(() => createMenu(options, parent));
 
 	useLayoutEffect(() => {
@@ -128,17 +157,6 @@ export type MenuButtonProps = HTMLAttributes<HTMLElement> & {
 const BUTTON_EVENT_NAMES = new Set(["onClick", "onKeyDown"]);
 
 /**
- * The keys that open a root menu from its button, and the item they make active. They follow the side
- * the menu opens on, like Ariakit. `left` and `right` are logical, so in RTL they swap.
- */
-const BUTTON_OPEN_KEYS: Record<string, Partial<Record<string, "keyboard-first" | "keyboard-last">>> = {
-	top: { ArrowDown: "keyboard-first", ArrowUp: "keyboard-last" },
-	bottom: { ArrowDown: "keyboard-first", ArrowUp: "keyboard-last" },
-	right: { ArrowRight: "keyboard-first" },
-	left: { ArrowLeft: "keyboard-first" },
-};
-
-/**
  * The button that opens the menu. It gets `aria-haspopup="menu"`, `aria-expanded`, and
  * `aria-controls`, like Ariakit. Opening and closing do not render it again.
  *
@@ -154,33 +172,8 @@ export const MenuButton = memo(function MenuButton(props: MenuButtonProps) {
 	const generatedId = useId();
 
 	const handleEvent = useFn((name: string, event: SyntheticEvent<HTMLElement>) => {
-		if (event.defaultPrevented) return;
-		const target = event.currentTarget;
-		if (target.matches(":disabled") || target.getAttribute("aria-disabled") === "true") return;
-
-		if (name === "onClick") {
-			// A click from Enter or Space has no detail.
-			const keyboard = (event as MouseEvent<HTMLElement>).detail === 0;
-			if (menu.isSubmenu) {
-				menu.openFromButton(keyboard ? "keyboard-first" : "hover");
-				return;
-			}
-			if (menu.getSnapshot().open) menu.request(false, "toggle");
-			else menu.openFromButton(keyboard ? "keyboard-first" : "pointer");
-			return;
-		}
-
-		if (menu.isSubmenu) return;
-		let side = placement_side(menu.getSnapshot().placement);
-		// A `right` menu opens on the left in RTL, so the key toward it is ArrowLeft.
-		if (getComputedStyle(target).direction === "rtl") {
-			if (side === "right") side = "left";
-			else if (side === "left") side = "right";
-		}
-		const reason = BUTTON_OPEN_KEYS[side]?.[(event as KeyboardEvent<HTMLElement>).key];
-		if (!reason) return;
-		event.preventDefault();
-		menu.openFromButton(reason);
+		if (name === "onClick") menu_button_click(menu, event as MouseEvent<HTMLElement>);
+		else menu_button_key_down(menu, event as KeyboardEvent<HTMLElement>);
 	});
 
 	const merged = merge_render_props({
@@ -215,7 +208,7 @@ export const MenuButton = memo(function MenuButton(props: MenuButtonProps) {
 // #endregion button
 
 // #region menu
-type Menu_ClassNames = "np-MenuPositioner" | "np-Menu";
+type Menu_ClassNames = "np-MenuPositioner" | "np-Menu" | "np-Backdrop" | "np-Slide";
 
 type Menu_CssVars = {
 	"--np-MenuPositioner-anchor": string;
@@ -224,6 +217,7 @@ type Menu_CssVars = {
 	"--np-MenuPositioner-overflow-padding": string;
 	"--np-MenuPositioner-position-area": string;
 	"--np-MenuPositioner-position-try-fallbacks": string;
+	"--np-Slide-padding": string;
 };
 
 export type MenuProps = ComponentPropsWithRef<"div"> & {
@@ -254,6 +248,27 @@ export type MenuProps = ComponentPropsWithRef<"div"> & {
 	 */
 	overflowPadding?: number;
 	/**
+	 * What a `-start` or `-end` menu does when it is too long for the space from its aligned edge to the
+	 * viewport edge. With `false`, the browser flips it to the other alignment. With `true`, it slides along
+	 * its anchor just as far as it needs, and it covers the anchor when neither side has room. A slid menu
+	 * needs a `max-width` and a `max-height` that fit the viewport. Ariakit's `slide` is `true` by default.
+	 * @default false
+	 */
+	slide?: boolean;
+	/**
+	 * Keep the user in the menu while it is open. A transparent backdrop takes the press outside that closes
+	 * it. Tab closes it and moves focus back. The page does not become inert. It is read when the menu opens.
+	 * A submenu ignores it.
+	 * @default false
+	 */
+	modal?: boolean;
+	/**
+	 * Show the menu beside this place in the viewport, not beside its button. It is read on open and on each
+	 * render while open. A menu that has no button needs it. Focus then goes back to the element that had it
+	 * before the open.
+	 */
+	getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null;
+	/**
 	 * Remove the content from the DOM while closed. With `false`, it stays mounted and hidden, like Ariakit.
 	 * @default false
 	 */
@@ -278,6 +293,9 @@ export const Menu = memo(function Menu(props: MenuProps) {
 		gutter = 0,
 		shift = 0,
 		overflowPadding = 8,
+		slide = false,
+		modal = false,
+		getAnchorRect,
 		unmountOnHide = false,
 		onKeyDown,
 		onKeyUp,
@@ -291,7 +309,7 @@ export const Menu = memo(function Menu(props: MenuProps) {
 	} = props;
 	const menu = useMenuContext("Menu");
 	// Only this component renders when the menu opens or closes.
-	const { open, placement } = useSyncExternalStore(menu.subscribe, menu.getSnapshot, menu.getSnapshot);
+	const { open, placement, orientation } = useSyncExternalStore(menu.subscribe, menu.getSnapshot, menu.getSnapshot);
 	const generatedId = useId();
 	const content = useRef<HTMLDivElement | null>(null);
 
@@ -310,6 +328,10 @@ export const Menu = memo(function Menu(props: MenuProps) {
 	});
 
 	useForwardRefs(content, [ref]);
+
+	useLayoutEffect(() => {
+		menu.configureContent({ modal, getAnchorRect });
+	});
 
 	// React runs these after the handlers inside the menu. A control that already used a key called
 	// preventDefault, and the menu leaves the key alone.
@@ -362,7 +384,10 @@ export const Menu = memo(function Menu(props: MenuProps) {
 		<div
 			ref={setPositioner}
 			popover="manual"
-			className={"np-MenuPositioner" satisfies Menu_ClassNames}
+			className={cx(
+				"np-MenuPositioner" satisfies Menu_ClassNames,
+				slide && align !== "center" && ("np-Slide" satisfies Menu_ClassNames),
+			)}
 			data-side={side}
 			data-align={align}
 			style={
@@ -373,16 +398,26 @@ export const Menu = memo(function Menu(props: MenuProps) {
 					"--np-MenuPositioner-overflow-padding": `${overflowPadding}px`,
 					"--np-MenuPositioner-position-area": placement_position_area(placement),
 					"--np-MenuPositioner-position-try-fallbacks": placement_position_try_fallbacks(placement),
+					"--np-Slide-padding": `${overflowPadding}px`,
 				} satisfies Menu_CssVars as CSSProperties
 			}
 		>
+			{modal && !menu.isSubmenu && (
+				<div
+					className={"np-Backdrop" satisfies Menu_ClassNames}
+					aria-hidden="true"
+					onPointerDown={() => menu.request(false, "outside")}
+				/>
+			)}
 			<div
 				role="menu"
-				aria-orientation="vertical"
+				// ARIA has no value for both directions.
+				aria-orientation={orientation === "vertical" ? "vertical" : undefined}
 				{...rest}
 				ref={setContent}
 				id={id ?? generatedId}
-				// Focus stays on the menu, and the active item is only marked (virtual focus, like Ariakit).
+				// Focus stays on the menu, and the active item is only marked (virtual focus, like Ariakit),
+				// unless `virtualFocus` is false.
 				tabIndex={-1}
 				className={cx("np-Menu" satisfies Menu_ClassNames, className)}
 				data-side={side}
@@ -461,13 +496,7 @@ export const MenuItem = memo(function MenuItem(props: MenuItemProps) {
 			return;
 		}
 
-		// A submenu item opens its submenu instead. Its MenuButton handles the click.
-		if (event.defaultPrevented || !hideOnClick || event.currentTarget.hasAttribute("aria-haspopup")) return;
-		// A link opened in a new tab (Ctrl or Cmd) or downloaded (Alt) keeps the menu open, like Ariakit.
-		const mouseEvent = event as MouseEvent<HTMLElement>;
-		const modified = mouseEvent.ctrlKey || mouseEvent.metaKey || mouseEvent.altKey;
-		if (modified && event.currentTarget.tagName === "A") return;
-		menu.closeAll("select");
+		menu_item_click(menu, event as MouseEvent<HTMLElement>, hideOnClick);
 	});
 
 	const merged = merge_render_props({
@@ -590,23 +619,8 @@ export const ContextMenuTrigger = memo(function ContextMenuTrigger(props: Contex
 	const element = useRef<HTMLElement | null>(null);
 
 	const handleEvent = useFn((name: string, event: SyntheticEvent<HTMLElement>) => {
-		if (event.defaultPrevented) return;
-
-		if (name === "onContextMenu") {
-			const mouseEvent = event as MouseEvent<HTMLElement>;
-			if (mouseEvent.shiftKey) return;
-			event.preventDefault();
-			// Chromium also sends a contextmenu event for Shift+F10 and the ContextMenu key, with `button` -1.
-			// Its position is not the pointer, so open it like the key does.
-			const keyboard = mouseEvent.button === -1;
-			menu.openAt(event.currentTarget, keyboard ? null : { x: mouseEvent.clientX, y: mouseEvent.clientY });
-			return;
-		}
-
-		const keyEvent = event as KeyboardEvent<HTMLElement>;
-		if (keyEvent.key !== "ContextMenu" && !(keyEvent.shiftKey && keyEvent.key === "F10")) return;
-		event.preventDefault();
-		menu.openAt(event.currentTarget, null);
+		if (name === "onContextMenu") menu_trigger_context_menu(menu, event as MouseEvent<HTMLElement>);
+		else menu_trigger_key_down(menu, event as KeyboardEvent<HTMLElement>);
 	});
 
 	const merged = merge_render_props({

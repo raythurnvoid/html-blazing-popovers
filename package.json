@@ -18,6 +18,14 @@
 		"./svelte/tooltip": {
 			"svelte": "./src/svelte/tooltip/tooltip.ts",
 			"default": "./src/svelte/tooltip/tooltip.ts"
+		},
+		"./svelte/popover": {
+			"svelte": "./src/svelte/popover/popover.ts",
+			"default": "./src/svelte/popover/popover.ts"
+		},
+		"./svelte/menu": {
+			"svelte": "./src/svelte/menu/menu.ts",
+			"default": "./src/svelte/menu/menu.ts"
 		}
 	},
 	"scripts": {

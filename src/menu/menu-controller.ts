@@ -1,7 +1,9 @@
 import { anchor_name_add } from "../layer/anchor-name.ts";
+import { anchor_rect_place, type AnchorRect } from "../layer/anchor-rect.ts";
 import { focus_is_focusable } from "../layer/focus.ts";
 import { layer_stack_add } from "../layer/layer-stack.ts";
 import { list_active, list_enabled, list_items, list_page_item, list_step } from "../layer/list.ts";
+import { modal_watch } from "../layer/modal.ts";
 import { outside_add } from "../layer/outside.ts";
 import type { Placement } from "../layer/placement.ts";
 import { typeahead_is_key, typeahead_next, typeahead_normalize, typeahead_text } from "../layer/typeahead.ts";
@@ -9,8 +11,18 @@ import { MENU_GRACE_TIMEOUT, menu_grace_area, menu_grace_contains, type Point } 
 
 export type MenuOptions = {
 	placement: Placement;
+	orientation: "vertical" | "both";
+	virtualFocus: boolean;
 	open: boolean | undefined;
 	setOpen: ((open: boolean) => void) | undefined;
+};
+
+/**
+ * The options that `Menu` gets as props.
+ */
+export type MenuContentOptions = {
+	modal: boolean;
+	getAnchorRect: ((anchor: HTMLElement | null) => AnchorRect | null) | undefined;
 };
 
 /**
@@ -55,6 +67,7 @@ type Shown = {
 	positioner: HTMLElement;
 	anchor: HTMLElement;
 	removeAnchorName: () => void;
+	underModal: () => boolean;
 	hide: () => void;
 };
 
@@ -95,11 +108,13 @@ function is_element(target: EventTarget | null): target is Element {
  * the button and the items never render for a key press or a hover.
  *
  * Focus stays on the menu element (Ariakit's virtual focus). The active item is only marked, so the
- * menu element gets every key and this controller handles it.
+ * menu element gets every key and this controller handles it. Without virtual focus, the active item
+ * takes focus, and its keys bubble up to the menu element.
  */
 export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 	const anchorName = `--np-menu-${++next_anchor_id}`;
 	let options = initial;
+	let contentOptions: MenuContentOptions = { modal: false, getAnchorRect: undefined };
 	// Start closed even when controlled open. The first configure() opens it.
 	let open = false;
 	// The MenuButton. In a submenu, it is the parent menu item that opens this menu.
@@ -108,12 +123,16 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 	// element or the focused element. `disclosure` gets focus back on close.
 	let context: { anchor: HTMLElement; disclosure: HTMLElement } | null = null;
 	let pointAnchor: HTMLElement | null = null;
+	// The element over the rect of `getAnchorRect`. The menu then shows beside it.
+	let rectAnchor: HTMLElement | null = null;
+	// The element that had focus when a menu without a button or a trigger opened. It gets focus back on close.
+	let focusedBefore: Element | null = null;
 	let contextTriggers = 0;
 	let positioner: HTMLElement | null = null;
 	let content: HTMLElement | null = null;
 	// What `Menu` renders from. A new object on each change, so useSyncExternalStore and the React
 	// Compiler see the change. Components must not read the mutable variables above in render.
-	let snapshot = { open, placement: options.placement };
+	let snapshot = { open, placement: options.placement, orientation: options.orientation };
 	let openReason: MenuOpenReason = "pointer";
 	let closeReason: MenuCloseReason | null = null;
 	let shown: Shown | null = null;
@@ -123,7 +142,12 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 	const children = new Map<HTMLElement, MenuLevel>();
 	let openChild: MenuLevel | null = null;
 
-	const active = list_active(() => content);
+	const active = list_active(
+		() => (options.virtualFocus ? content : null),
+		(item) => {
+			if (!options.virtualFocus && content?.contains(content.ownerDocument.activeElement)) focusLevel(item);
+		},
+	);
 	let typeaheadBuffer = "";
 	let typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
 	let spaceItem: HTMLElement | null = null;
@@ -139,12 +163,12 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 	let labelledBy: string | null = null;
 
 	function notify() {
-		snapshot = { open, placement: options.placement };
+		snapshot = { open, placement: options.placement, orientation: options.orientation };
 		for (const listener of listeners) listener();
 	}
 
 	function anchor() {
-		return context?.anchor ?? button;
+		return rectAnchor ?? context?.anchor ?? button;
 	}
 
 	function disclosure() {
@@ -171,6 +195,7 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 	 * input, and the menu stays open under it.
 	 */
 	function covered() {
+		if (contentOptions.modal && shown?.underModal()) return true;
 		return !!positioner?.closest("[inert]") && !!anchor()?.checkVisibility();
 	}
 
@@ -232,6 +257,17 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 	}
 
 	/**
+	 * Focus this level: the menu element, or without virtual focus the `item`. A text field of this level
+	 * keeps focus, so the user can go on typing.
+	 */
+	function focusLevel(item: HTMLElement | null) {
+		const target = (options.virtualFocus ? null : item) ?? content;
+		const focused = target?.ownerDocument.activeElement;
+		if (focused === target || (focused && levelTextField(focused))) return;
+		target?.focus({ preventScroll: true });
+	}
+
+	/**
 	 * Move the active item with the keyboard. Moving it away from the item of an open submenu closes
 	 * that submenu, like a hover on another item.
 	 */
@@ -280,6 +316,9 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 	 * Show the menu while it is open and both elements are in the document.
 	 */
 	function sync() {
+		// The rect anchor is in the page only while the menu shows.
+		const rect = open && positioner?.isConnected ? contentOptions.getAnchorRect?.(context?.anchor ?? button) : null;
+		rectAnchor = anchor_rect_place({ doc: positioner?.ownerDocument ?? document, element: rectAnchor, rect });
 		const currentAnchor = anchor();
 		const nextAnchor = open && currentAnchor?.isConnected ? currentAnchor : null;
 		const nextPositioner = open && positioner?.isConnected ? positioner : null;
@@ -301,15 +340,18 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 				shownPositioner.showPopover({ source: disclosure() ?? nextAnchor });
 			}
 
-			const removeLayer = layer_stack_add(win, { escape });
-			// Only the root listens for outside events. Every submenu is inside the root positioner.
-			const removeOutside = parent
-				? () => {}
-				: outside_add(doc, {
-						inside,
-						covered,
-						close: (reason) => request(false, reason),
-					});
+			const modal = !parent && contentOptions.modal;
+			const removeLayer = layer_stack_add(win, { escape, tab: modal ? tab : undefined });
+			// Only the root listens for outside events. Every submenu is inside the root positioner. The
+			// backdrop of a modal menu takes every press outside.
+			const removeOutside =
+				parent || modal
+					? () => {}
+					: outside_add(doc, {
+							inside,
+							covered,
+							close: (reason) => request(false, reason),
+						});
 
 			// A context menu closes when the window loses focus, so it never stays open behind another window.
 			const onBlur = () => request(false, "blur");
@@ -332,6 +374,7 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 				positioner: shownPositioner,
 				anchor: nextAnchor,
 				removeAnchorName: anchor_name_add(nextAnchor, anchorName),
+				underModal: modal_watch(doc),
 				hide: () => {
 					win.cancelAnimationFrame(frame);
 					content?.removeAttribute("data-enter");
@@ -355,8 +398,11 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		if (!content) return;
 		if (openReason === "hover") return;
 		if (!content.contains(content.ownerDocument.activeElement)) content.focus({ preventScroll: true });
-		if (openReason === "keyboard-first") active.set(enabledItems()[0] ?? null, true);
-		if (openReason === "keyboard-last") active.set(enabledItems().at(-1) ?? null, true);
+		const list = enabledItems();
+		const autofocus = list.find((item) => item.matches("[autofocus],[data-autofocus=true]"));
+		if (autofocus) active.set(autofocus, true);
+		else if (openReason === "keyboard-first") active.set(list[0] ?? null, true);
+		else if (openReason === "keyboard-last") active.set(list.at(-1) ?? null, true);
 	}
 
 	/**
@@ -364,9 +410,11 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 	 * to the page body.
 	 */
 	function restoreFocus() {
-		const doc = content?.ownerDocument;
-		if (!doc) return;
-		const focusInside = !!positioner?.contains(doc.activeElement);
+		const target = parent ? parent.getContent() : (disclosure() ?? (focusedBefore as HTMLElement | null));
+		if (!target) return;
+		const doc = target.ownerDocument;
+		// When Svelte removes an open menu, its elements leave the page first, and focus falls back to the body.
+		const focusInside = positioner ? positioner.contains(doc.activeElement) : doc.activeElement === doc.body;
 
 		if (parent) {
 			// Escape, ArrowLeft, and a sibling hover go back to the parent menu, with this submenu's item
@@ -378,8 +426,6 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		}
 
 		if (closeReason === "outside" || closeReason === "blur" || closeReason === "focus") return;
-		const target = disclosure();
-		if (!target) return;
 		// Ariakit's rule: focus that already moved to another element outside the menu stays there.
 		const active = doc.activeElement;
 		if (active && !focusInside && focus_is_focusable(active)) return;
@@ -392,6 +438,7 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 
 		if (value) {
 			closeReason = null;
+			focusedBefore = disclosure() ? null : (positioner?.ownerDocument ?? document).activeElement;
 			parent?.childOpened(menu);
 		} else {
 			restoreFocus();
@@ -442,6 +489,15 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		// inside the menu, so a control that uses Escape first can keep the menu open.
 		if (is_node(event.target) && content?.contains(event.target)) return false;
 		request(false, "escape");
+		return true;
+	}
+
+	/**
+	 * Tab closes a modal menu, and focus goes back. The page after the button is under the backdrop.
+	 */
+	function tab() {
+		if (covered()) return false;
+		request(false, "toggle");
 		return true;
 	}
 	// #endregion show
@@ -501,13 +557,20 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		const activeItem = active.get();
 		const index = activeItem ? list.indexOf(activeItem) : -1;
 
-		switch (event.key) {
+		let key = event.key;
+		if (options.orientation === "both") {
+			// The keys of a submenu come first.
+			if (key === openKey && !(activeItem && children.has(activeItem))) key = "ArrowDown";
+			if (key === closeKey && !parent) key = "ArrowUp";
+		}
+
+		switch (key) {
 			case "ArrowDown":
 			case "ArrowUp":
 			case "Home":
 			case "End": {
 				// No loop at the ends, like Ariakit's default (`focusLoop` false).
-				const next = list_step({ length: list.length, index, key: event.key, loop: "none" });
+				const next = list_step({ length: list.length, index, key, loop: "none" });
 				if (next !== undefined) move(list[next]);
 				break;
 			}
@@ -613,10 +676,8 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		}
 
 		// Hover moves focus to the item's level, like Ariakit. So after the pointer enters a submenu,
-		// Enter runs the submenu item, and after it comes back, the keys go to the parent again. A text
-		// field of this level keeps focus, so the user can go on typing.
-		const focused = content.ownerDocument.activeElement;
-		if (focused !== content && !(focused && levelTextField(focused))) content.focus({ preventScroll: true });
+		// Enter runs the submenu item, and after it comes back, the keys go to the parent again.
+		focusLevel(item);
 
 		// Later moves on the same item do not restart the timer. An open submenu needs no timer.
 		if (!children.has(item)) {
@@ -696,10 +757,17 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 			};
 		},
 		configure(next: MenuOptions) {
-			const placementChanged = options.placement !== next.placement;
+			const changed = options.placement !== next.placement || options.orientation !== next.orientation;
 			options = next;
 			if (next.open !== undefined) applyOpen(next.open);
-			if (placementChanged) notify();
+			if (changed) notify();
+		},
+		/**
+		 * `Menu` calls it before the provider calls `configure`, so the first open sees these options.
+		 */
+		configureContent(next: MenuContentOptions) {
+			contentOptions = next;
+			if (open) sync();
 		},
 		request,
 		root,
@@ -719,18 +787,12 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		openAt(trigger: HTMLElement, at: Point | null) {
 			const doc = trigger.ownerDocument;
 			let nextAnchor: HTMLElement;
-			if (at) {
-				// A 0×0 fixed element at the pointer. It lives in body, so a transformed or contained
-				// ancestor of the trigger cannot move it.
-				pointAnchor ??= doc.body.appendChild(doc.createElement("span"));
+			// A 0×0 element at the pointer.
+			pointAnchor = anchor_rect_place({ doc, element: pointAnchor, rect: at });
+			if (pointAnchor) {
 				pointAnchor.className = "np-MenuPoint";
-				pointAnchor.setAttribute("aria-hidden", "true");
-				pointAnchor.style.left = `${at.x}px`;
-				pointAnchor.style.top = `${at.y}px`;
 				nextAnchor = pointAnchor;
 			} else {
-				pointAnchor?.remove();
-				pointAnchor = null;
 				const focused = doc.activeElement;
 				nextAnchor = focused instanceof HTMLElement && trigger.contains(focused) ? focused : trigger;
 			}
@@ -780,7 +842,7 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 			// commit. Wait for it, like setPositioner, so an open menu does not hide and show again. Close
 			// only when no button came back.
 			queueMicrotask(() => {
-				if (!button && !context) request(false, "parent");
+				if (!anchor()) request(false, "parent");
 				sync();
 			});
 		},
@@ -821,7 +883,7 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		 * Focus this menu with `item` active. A submenu that closes with Escape or ArrowLeft calls it.
 		 */
 		focusItem(item: HTMLElement | null) {
-			content?.focus({ preventScroll: true });
+			focusLevel(item);
 			if (item) active.set(item, false);
 		},
 		/**
@@ -836,11 +898,16 @@ export function createMenu(initial: MenuOptions, parent: MenuLevel | null) {
 		handleContextMenu,
 		handleClick,
 		handleScroll,
-		destroy() {
+		/**
+		 * `focus` gives focus back, like a close. A React component cannot ask for it: StrictMode and Fast
+		 * Refresh also run its cleanup.
+		 */
+		destroy(args?: { focus: boolean }) {
 			// A remount after Fast Refresh must start closed, or the next button click would ask to
 			// close a menu that is already closed. An open submenu whose MenuProvider stops rendering
 			// closes like Escape: the parent forgets it and takes focus back.
-			closeReason = parent ? "escape" : "focus";
+			if (args?.focus) closeReason ??= "escape";
+			else closeReason = parent ? "escape" : "focus";
 			applyOpen(false);
 			cancelHoverOpen();
 			endGrace();

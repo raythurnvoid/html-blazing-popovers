@@ -89,15 +89,4 @@
 		pointer-events: none;
 	}
 	/* #endregion item */
-
-	/* #region context menu trigger */
-	/* The point a context menu opens at. It lives in body, so no ancestor can move it. */
-	:where(.np-MenuPoint) {
-		position: fixed;
-		width: 0;
-		height: 0;
-
-		pointer-events: none;
-	}
-	/* #endregion context menu trigger */
 }

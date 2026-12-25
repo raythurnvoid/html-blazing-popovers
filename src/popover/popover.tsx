@@ -11,7 +11,7 @@ import {
 	type ComponentPropsWithRef,
 	type CSSProperties,
 	type HTMLAttributes,
-	type KeyboardEvent,
+	type KeyboardEvent as ReactKeyboardEvent,
 	type ReactNode,
 	type Ref,
 	type SyntheticEvent,
@@ -32,8 +32,11 @@ import {
 	placement_side,
 	type Placement,
 } from "../layer/placement.ts";
+import type { AnchorRect } from "../layer/anchor-rect.ts";
 import { createPopover, type PopoverController } from "./popover-controller.ts";
 import "./popover.css";
+import "../layer/backdrop.css";
+import "../layer/slide.css";
 
 // #region context
 // The value is one stable controller, so reading it never renders a consumer again.
@@ -150,7 +153,7 @@ export const PopoverDisclosure = memo(function PopoverDisclosure(props: PopoverD
 // #endregion disclosure
 
 // #region popover
-type Popover_ClassNames = "np-PopoverPositioner" | "np-Popover";
+type Popover_ClassNames = "np-PopoverPositioner" | "np-Popover" | "np-PopoverGuard" | "np-Backdrop" | "np-Slide";
 
 type Popover_CssVars = {
 	"--np-PopoverPositioner-anchor": string;
@@ -158,6 +161,7 @@ type Popover_CssVars = {
 	"--np-PopoverPositioner-overflow-padding": string;
 	"--np-PopoverPositioner-position-area": string;
 	"--np-PopoverPositioner-position-try-fallbacks": string;
+	"--np-Slide-padding": string;
 };
 
 export type PopoverProps = ComponentPropsWithRef<"div"> & {
@@ -182,6 +186,32 @@ export type PopoverProps = ComponentPropsWithRef<"div"> & {
 	 */
 	overflowPadding?: number;
 	/**
+	 * What a `-start` or `-end` popover does when it is too long for the space from its aligned edge to the
+	 * viewport edge. With `false`, the browser flips it to the other alignment. With `true`, it slides along
+	 * its anchor just as far as it needs, and it covers the anchor when neither side has room. A slid popover
+	 * needs a `max-width` and a `max-height` that fit the viewport. Ariakit's `slide` is `true` by default.
+	 * @default false
+	 */
+	slide?: boolean;
+	/**
+	 * Keep the user in the popover while it is open. Tab goes around inside it, a transparent backdrop
+	 * takes the press outside that closes it, and it gets `aria-modal`. Focus that a script moves outside
+	 * does not close it. The page does not become inert. It is read when the popover opens.
+	 * @default false
+	 */
+	modal?: boolean;
+	/**
+	 * Close on Escape. A function is asked on each press. With `false`, the popover does not use the press.
+	 * @default true
+	 */
+	hideOnEscape?: boolean | ((event: KeyboardEvent) => boolean);
+	/**
+	 * Show the popover beside this place in the viewport, not beside its disclosure. It is read on open and
+	 * on each render while open. A popover that has no disclosure needs it. Focus then goes back to the
+	 * element that had it before the open.
+	 */
+	getAnchorRect?: (disclosure: HTMLElement | null) => AnchorRect | null;
+	/**
 	 * Remove the content from the DOM while closed. With `false`, it stays mounted and hidden, like Ariakit.
 	 * @default false
 	 */
@@ -189,7 +219,7 @@ export type PopoverProps = ComponentPropsWithRef<"div"> & {
 };
 
 /**
- * The popover content, a non-modal dialog. It shows in the browser top layer and CSS anchor
+ * The popover content, a dialog. It is not modal by default. It shows in the browser top layer and CSS anchor
  * positioning places it, so opening it does no JavaScript layout work.
  *
  * `className`, `style`, and the other div props go to the content element. A wrapper element
@@ -205,6 +235,10 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 		portalElement: _portalElement,
 		gutter = 0,
 		overflowPadding = 8,
+		slide = false,
+		modal = false,
+		hideOnEscape = true,
+		getAnchorRect,
 		unmountOnHide = false,
 		onKeyDown,
 		...rest
@@ -231,14 +265,13 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 
 	useForwardRefs(content, [ref]);
 
-	const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+	useLayoutEffect(() => {
+		popover.configureContent({ modal, hideOnEscape, getAnchorRect });
+	});
+
+	const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
 		onKeyDown?.(event);
-		// React runs this after the handlers inside the content. A control that already used Escape
-		// (a combobox, an input that clears itself) called preventDefault, and the popover stays open.
-		// The preventDefault here tells a dialog around the popover that the press is used.
-		if (event.key !== "Escape" || event.nativeEvent.isComposing || event.defaultPrevented) return;
-		event.preventDefault();
-		popover.request(false, "escape");
+		popover.handleKeyDown(event.nativeEvent);
 	};
 
 	if (!open && unmountOnHide) return null;
@@ -250,7 +283,10 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 		<div
 			ref={setPositioner}
 			popover="manual"
-			className={"np-PopoverPositioner" satisfies Popover_ClassNames}
+			className={cx(
+				"np-PopoverPositioner" satisfies Popover_ClassNames,
+				slide && align !== "center" && ("np-Slide" satisfies Popover_ClassNames),
+			)}
 			data-side={side}
 			data-align={align}
 			style={
@@ -260,14 +296,31 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 					"--np-PopoverPositioner-overflow-padding": `${overflowPadding}px`,
 					"--np-PopoverPositioner-position-area": placement_position_area(placement),
 					"--np-PopoverPositioner-position-try-fallbacks": placement_position_try_fallbacks(placement),
+					"--np-Slide-padding": `${overflowPadding}px`,
 				} satisfies Popover_CssVars as CSSProperties
 			}
 		>
+			{modal && (
+				<div
+					className={"np-Backdrop" satisfies Popover_ClassNames}
+					aria-hidden="true"
+					onPointerDown={() => popover.request(false, "outside")}
+				/>
+			)}
+			{modal && (
+				<span
+					className={"np-PopoverGuard" satisfies Popover_ClassNames}
+					aria-hidden="true"
+					tabIndex={0}
+					onFocus={() => popover.focusEdge("last")}
+				/>
+			)}
 			<div
 				{...rest}
 				ref={setContent}
 				id={id ?? generatedId}
 				role="dialog"
+				aria-modal={modal || undefined}
 				// The content takes focus when it has nothing focusable inside, like an Ariakit dialog.
 				tabIndex={-1}
 				className={cx("np-Popover" satisfies Popover_ClassNames, className)}
@@ -278,6 +331,14 @@ export const Popover = memo(function Popover(props: PopoverProps) {
 			>
 				{children}
 			</div>
+			{modal && (
+				<span
+					className={"np-PopoverGuard" satisfies Popover_ClassNames}
+					aria-hidden="true"
+					tabIndex={0}
+					onFocus={() => popover.focusEdge("first")}
+				/>
+			)}
 		</div>
 	);
 });

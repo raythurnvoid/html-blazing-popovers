@@ -64,3 +64,13 @@ export function focus_first_in(container: HTMLElement) {
 	}
 	return firstFocusable;
 }
+
+/**
+ * The last element in `container` that Tab would reach.
+ */
+export function focus_last_in(container: HTMLElement) {
+	return [...container.querySelectorAll(CANDIDATES)]
+		.filter(focus_is_focusable)
+		.filter((element) => element.tabIndex >= 0)
+		.at(-1);
+}

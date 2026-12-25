@@ -13,8 +13,12 @@ export default defineConfig({
 	projects: [
 		...(["chromium", "webkit", "firefox"] as const).flatMap((browserName) => [
 			{ name: browserName, testIgnore: "svelte-*", use: { browserName } },
-			// The Svelte tooltip runs the same tooltip spec, plus its own.
-			{ name: `svelte-${browserName}`, testMatch: ["tooltip.spec.ts", "svelte-*"], use: { browserName } },
+			// The Svelte components run the same specs, plus their own.
+			{
+				name: `svelte-${browserName}`,
+				testMatch: ["tooltip.spec.ts", "popover.spec.ts", "menu.spec.ts", "svelte-*"],
+				use: { browserName },
+			},
 		]),
 	],
 	webServer: {

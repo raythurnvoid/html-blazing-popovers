@@ -1,7 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+// The `svelte-*` projects run this file against the Svelte stories, which have the same names.
+const is_svelte = () => test.info().project.name.startsWith("svelte-");
+
 async function openStory(page: Page, id: string) {
-	await page.goto(`/iframe.html?id=popover--${id}&viewMode=story`);
+	await page.goto(`/iframe.html?id=${is_svelte() ? "svelte-" : ""}popover--${id}&viewMode=story`);
 	await expect(page.locator("#storybook-root").getByRole("button").first()).toBeVisible();
 }
 
@@ -222,6 +225,7 @@ test("a right click outside closes", async ({ page }) => {
 
 // #region placement
 test("placement and gutter match Ariakit for every placement", async ({ page }) => {
+	test.skip(is_svelte(), "Ariakit is a React library. The Svelte popover has the same CSS and attributes.");
 	await openStory(page, "ariakit-parity");
 	for (const gutter of [4, 10]) {
 		if (gutter === 10) await button(page, "Gutter 4").click();
@@ -276,6 +280,85 @@ test("a shifted popover keeps overflowPadding from the viewport edge, like Ariak
 	const side = await box(dialog(page, "Right side"));
 	expect(Math.abs(viewport.height - (side.y + side.height) - 8)).toBeLessThanOrEqual(0.5);
 });
+
+test("slide: the popover moves along its trigger just as far as it needs, and changes the side before that", async ({
+	page,
+}) => {
+	await openStory(page, "slide");
+	const viewport = page.viewportSize()!;
+	const gutter = 8;
+	const padding = 8;
+	// The near side has room: use it. Else the other side. Else stay at the edge of the near side.
+	const across = (args: { start: number; end: number; size: number; max: number }) => {
+		const { start, end, size, max } = args;
+		if (end + gutter + size + gutter <= max) return end + gutter;
+		if (start - gutter - size - gutter >= 0) return start - gutter - size;
+		return max - padding - size;
+	};
+	const along = (wanted: number, size: number, max: number) =>
+		Math.max(padding, Math.min(wanted, max - padding - size));
+
+	for (const placement of ["right-start", "right-end", "bottom-start"]) {
+		const trigger = button(page, placement);
+		for (const [left, top] of [
+			[300, 200],
+			[300, viewport.height - 40],
+			[viewport.width - 120, 4],
+			[viewport.width - 120, viewport.height - 40],
+			[2, viewport.height / 2],
+		] as const) {
+			await trigger.evaluate(
+				(node, at) => {
+					node.style.left = `${at.left}px`;
+					node.style.top = `${at.top}px`;
+				},
+				{ left, top },
+			);
+			await trigger.focus();
+			await page.keyboard.press("Enter");
+			const content = dialog(page, placement);
+			await expect(content).toBeVisible();
+			const { x, y, width, height } = await box(content);
+			const expected =
+				placement === "bottom-start"
+					? {
+							x: along(left, width, viewport.width),
+							y: across({ start: top, end: top + 24, size: height, max: viewport.height }),
+						}
+					: {
+							x: across({ start: left, end: left + 100, size: width, max: viewport.width }),
+							y: along(placement === "right-start" ? top : top + 24 - height, height, viewport.height),
+						};
+			expect({ x: Math.round(x), y: Math.round(y) }, `${placement} at ${left},${top}`).toEqual(expected);
+			await page.keyboard.press("Escape");
+			await expect(content).toBeHidden();
+			// An open popover keeps its side, so wait until the browser has painted it closed.
+			await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+		}
+	}
+});
+
+test("getAnchorRect: no trigger, the popover follows the rect, and focus goes back to where it was", async ({
+	page,
+}) => {
+	await openStory(page, "anchor-rect");
+	await recordToggles(page);
+	await button(page, "Place A").focus();
+	await page.keyboard.press("Enter");
+	const place = dialog(page, "Place");
+	await expect(page.getByTestId("action")).toBeFocused();
+	expect(await box(place)).toMatchObject({ x: 148, y: 100 });
+
+	// A script click: a real press outside would close it first.
+	await button(page, "Place B").evaluate((node: HTMLElement) => node.click());
+	await expect.poll(() => box(place)).toMatchObject({ x: 308, y: 200 });
+	expect(await toggles(page)).toEqual(["open"]);
+
+	await page.keyboard.press("Escape");
+	await expect(place).toBeHidden();
+	await expect(button(page, "Place A")).toBeFocused();
+	await expect(page.locator("body > span[aria-hidden]")).toHaveCount(0);
+});
 // #endregion placement
 
 // #region controlled
@@ -316,7 +399,93 @@ test("a close applied by the parent moves focus back to the trigger", async ({ p
 });
 // #endregion controlled
 
+// #region modal
+test("modal: Tab goes around inside the popover, also from the text and from the page", async ({ page }) => {
+	await openStory(page, "modal");
+	await button(page, "Event").click();
+	const content = dialog(page, "Event");
+	await expect(content).toHaveAttribute("aria-modal", "true");
+	await expect(button(page, "Edit")).toBeFocused();
+
+	await page.keyboard.press("Shift+Tab");
+	await expect(button(page, "Delete")).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(button(page, "Edit")).toBeFocused();
+
+	await content.focus();
+	await page.keyboard.press("Shift+Tab");
+	await expect(button(page, "Delete")).toBeFocused();
+
+	// Focus that leaves without a press keeps the popover open, and Tab brings it back.
+	await button(page, "Delete").blur();
+	await page.keyboard.press("Tab");
+	await expect(button(page, "Edit")).toBeFocused();
+	await expect(content).toBeVisible();
+});
+
+test("modal: a press outside closes it, presses nothing under it, and leaves focus on the page", async ({ page }) => {
+	await openStory(page, "modal");
+	const outside = await box(button(page, "Outside"));
+	const at = { x: outside.x + outside.width / 2, y: outside.y + outside.height / 2 };
+	await button(page, "Event").click();
+	await expect(dialog(page, "Event")).toBeVisible();
+	await page.mouse.click(at.x, at.y);
+	await expect(dialog(page, "Event")).toBeHidden();
+	await expect(page.getByTestId("presses")).toHaveText("0");
+	await expect(button(page, "Event")).not.toBeFocused();
+
+	await page.mouse.click(at.x, at.y);
+	await expect(page.getByTestId("presses")).toHaveText("1");
+});
+
+test("modal: a native dialog opened from inside is above it, and Escape closes one at a time", async ({ page }) => {
+	await openStory(page, "modal");
+	await button(page, "Event").click();
+	await button(page, "Send").focus();
+	await page.keyboard.press("Enter");
+	const ask = dialog(page, "Send updates?");
+	await expect(button(page, "Cancel")).toBeFocused();
+	await expect(dialog(page, "Event")).toBeAttached();
+
+	await page.keyboard.press("Escape");
+	await expect(ask).toBeHidden();
+	await expect(dialog(page, "Event")).toBeVisible();
+	await expect(button(page, "Send")).toBeFocused();
+
+	await page.keyboard.press("Escape");
+	await expect(dialog(page, "Event")).toBeHidden();
+	await expect(button(page, "Event")).toBeFocused();
+});
+// #endregion modal
+
 // #region layers
+test("hideOnEscape: the function decides, from inside the popover and from its trigger", async ({ page }) => {
+	await openStory(page, "hide-on-escape");
+	const question = page.getByText("This event or all events?");
+	for (const from of ["inside", "trigger"]) {
+		await button(page, "Invite").click();
+		await button(page, "Accept").click();
+		await expect(question).toBeVisible();
+		if (from === "trigger") await button(page, "Invite").focus();
+		await page.keyboard.press("Escape");
+		await expect(question).toBeHidden();
+		await expect(dialog(page, "Invite")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(dialog(page, "Invite")).toBeHidden();
+	}
+
+	// With `false`, the press stays free for something else on the page.
+	await page.evaluate(() => {
+		window.addEventListener("keydown", (event) => {
+			document.body.dataset.prevented = String(event.defaultPrevented);
+		});
+	});
+	await button(page, "Never").click();
+	await page.keyboard.press("Escape");
+	await expect(page.locator("body")).toHaveAttribute("data-prevented", "false");
+	await expect(dialog(page, "Never")).toBeVisible();
+});
+
 test("a tooltip inside: Escape closes the tooltip first, then the popover", async ({ page }) => {
 	await openStory(page, "tooltip-inside");
 	await button(page, "Jobs").click();
@@ -407,6 +576,7 @@ test("an input that uses Escape first keeps the popover open", async ({ page }) 
 
 for (const story of ["in-dialog", "in-ariakit-dialog"]) {
 	test(`${story}: the first Escape closes only the popover`, async ({ page }) => {
+		test.skip(is_svelte() && story === "in-ariakit-dialog", "Ariakit is a React library.");
 		await openStory(page, story);
 		await button(page, "Open dialog").click();
 		const settings = dialog(page, "Settings");
@@ -425,6 +595,7 @@ for (const story of ["in-dialog", "in-ariakit-dialog"]) {
 }
 
 test("a modal opened from inside the popover keeps it open under the modal, like Ariakit", async ({ page }) => {
+	test.skip(is_svelte(), "Ariakit is a React library.");
 	await openStory(page, "ariakit-dialog-from-popover");
 	const trigger = button(page, "Notifications");
 	const notifications = dialog(page, "Notifications");

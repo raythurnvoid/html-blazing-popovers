@@ -79,5 +79,10 @@
 	:where(.np-Popover:focus) {
 		outline: none;
 	}
+
+	/* The Tab stops around the content of a modal popover. They pass the focus on at once. */
+	:where(.np-PopoverGuard) {
+		position: fixed;
+	}
 	/* #endregion popover */
 }

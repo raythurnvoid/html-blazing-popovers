@@ -15,7 +15,8 @@ so opening it does no JavaScript layout work.
 		placement_side,
 	} from "../../layer/placement.ts";
 	import "../../tooltip/tooltip.css";
-	import { tooltip_context_get, tooltip_snapshot_reader } from "./tooltip-context.ts";
+	import { snapshot_reader } from "../svelte-utils.ts";
+	import { tooltip_context_get } from "./tooltip-context.ts";
 	import type { TooltipProps } from "./tooltip-types.ts";
 
 	const {
@@ -31,7 +32,7 @@ so opening it does no JavaScript layout work.
 	const generatedId = $props.id();
 	const tooltip = tooltip_context_get("Tooltip");
 	// Only this component updates when the tooltip opens or closes.
-	const readSnapshot = tooltip_snapshot_reader(tooltip);
+	const readSnapshot = snapshot_reader(tooltip);
 	const snapshot = $derived(readSnapshot());
 	const side = $derived(placement_side(snapshot.placement));
 	const align = $derived(placement_align(snapshot.placement));
