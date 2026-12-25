@@ -33,6 +33,6 @@ export function attribute_add(args: { node: HTMLElement; name: string; value: st
  * in Safari. The rules depend on the tag, and only the element itself knows its tag.
  */
 export const tab_stop_attach: Attachment<HTMLElement> = (node) => {
-	if (!focus_is_natively_tabbable(node) || focus_needs_safari_tab_index(node))
-		return attribute_add({ node, name: "tabindex", value: "0" });
+	if (focus_is_natively_tabbable(node) && !focus_needs_safari_tab_index(node)) return;
+	return attribute_add({ node, name: "tabindex", value: "0" });
 };

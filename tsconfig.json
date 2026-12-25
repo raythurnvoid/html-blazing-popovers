@@ -5,6 +5,10 @@
 		"moduleResolution": "bundler",
 		"jsx": "react-jsx",
 		"strict": true,
+		// The apps compile these files with their own settings, and some apps are this strict.
+		"noImplicitReturns": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
 		"noEmit": true,
 		"skipLibCheck": true,
 		"isolatedModules": true,
